@@ -147,6 +147,9 @@ The async format makes cheating easy if unchecked. Minimum at launch:
   - **All-time:** top 100 by rating (`leaderboard_all_time` view).
   - **Weekly:** top 100 by rating *gained* in the last 7 days, minimum 5
     ranked matches (`leaderboard_weekly` view).
+  - **Fastest:** top 100 best singles from ranked solves that verified and
+    carry no anti-cheat flags; provisional players included
+    (`leaderboard_fastest` view).
 
 ## 6. Pages
 

@@ -5,10 +5,11 @@ import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Leaderboard · VirtualCubeLeague" };
 
-type Tab = "all" | "weekly";
+type Tab = "all" | "weekly" | "fastest";
 
 export default async function LeaderboardPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
-  const tab: Tab = (await searchParams).tab === "weekly" ? "weekly" : "all";
+  const requested = (await searchParams).tab;
+  const tab: Tab = requested === "weekly" || requested === "fastest" ? requested : "all";
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
@@ -16,15 +17,18 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
     <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-10">
       <h1 className="text-2xl font-semibold">Leaderboard</h1>
       <nav className="flex gap-2 text-sm" aria-label="Leaderboard period">
-        <TabLink href="/leaderboard" active={tab === "all"}>All-time</TabLink>
+        <TabLink href="/leaderboard" active={tab === "all"}>Rating</TabLink>
         <TabLink href="/leaderboard?tab=weekly" active={tab === "weekly"}>This week</TabLink>
+        <TabLink href="/leaderboard?tab=fastest" active={tab === "fastest"}>Fastest</TabLink>
       </nav>
       <p className="text-sm text-neutral-500">
-        {tab === "all"
-          ? "Top 100 by rating. Provisional players (± 110 or more) aren't listed yet."
-          : "Top 100 by rating gained in the last 7 days, with at least 5 ranked matches."}
+        {tab === "all" && "Top 100 by rating. Provisional players (± 110 or more) aren't listed yet."}
+        {tab === "weekly" && "Top 100 by rating gained in the last 7 days, with at least 5 ranked matches."}
+        {tab === "fastest" && "Top 100 single solves from ranked matches. Solo practice and flagged solves don't count."}
       </p>
-      {tab === "all" ? <AllTime me={user?.id} /> : <Weekly me={user?.id} />}
+      {tab === "all" && <AllTime me={user?.id} />}
+      {tab === "weekly" && <Weekly me={user?.id} />}
+      {tab === "fastest" && <Fastest me={user?.id} />}
     </div>
   );
 }
@@ -100,6 +104,34 @@ async function Weekly({ me }: { me?: string }) {
             </tr>
           );
         })}
+      </tbody>
+    </table>
+  );
+}
+
+async function Fastest({ me }: { me?: string }) {
+  const supabase = await createClient();
+  const { data: rows } = await supabase.from("leaderboard_fastest").select("user_id, username, best_ms, solves");
+  if (!rows?.length) return <Empty />;
+  return (
+    <table className="w-full text-sm tabular-nums" data-testid="leaderboard-fastest">
+      <thead>
+        <tr className="text-left text-neutral-500">
+          <th className="py-2 pr-2 font-normal">#</th>
+          <th className="font-normal">Player</th>
+          <th className="text-right font-normal">Best single</th>
+          <th className="text-right font-normal">Ranked solves</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r, i) => (
+          <tr key={r.user_id} className={`border-t border-neutral-500/20 ${r.user_id === me ? "font-semibold" : ""}`}>
+            <td className="py-2 pr-2 text-neutral-500">{i + 1}</td>
+            <td><Link className="font-mono hover:underline" href={`/u/${r.username}`}>{r.username}</Link></td>
+            <td className="text-right font-mono">{r.best_ms != null ? formatTime(r.best_ms) : "–"}</td>
+            <td className="text-right font-mono">{r.solves}</td>
+          </tr>
+        ))}
       </tbody>
     </table>
   );

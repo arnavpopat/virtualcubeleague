@@ -291,9 +291,23 @@ create view leaderboard_weekly with (security_invoker = true) as
   order by w.gain desc
   limit 100;
 
-revoke all on my_matches, leaderboard_all_time, leaderboard_weekly from anon, authenticated;
+-- Fastest = best single from ranked solves that verified and carry no anti-cheat flags.
+-- Deliberately NOT security_invoker: it must read solves.flags (hidden from clients) to
+-- exclude flagged solves. It exposes only username, best time and solve count.
+create view leaderboard_fastest as
+  select p.id as user_id, p.username, b.best_ms, b.solves
+  from profiles p
+  join (select user_id, min(time_ms) as best_ms, count(*) as solves
+          from solves
+         where mode = 'ranked' and not dnf and time_ms is not null and cardinality(flags) = 0
+         group by user_id) b on b.user_id = p.id
+  where p.username is not null
+  order by b.best_ms, p.username
+  limit 100;
+
+revoke all on my_matches, leaderboard_all_time, leaderboard_weekly, leaderboard_fastest from anon, authenticated;
 grant select on my_matches to authenticated;
-grant select on leaderboard_all_time, leaderboard_weekly to anon, authenticated;
+grant select on leaderboard_all_time, leaderboard_weekly, leaderboard_fastest to anon, authenticated;
 
 -- ===========================================================================
 -- Glicko-2 (see docs/RATING.md)

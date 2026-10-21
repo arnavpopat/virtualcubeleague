@@ -334,6 +334,24 @@ delete from participants where match_id = :'md2';
 delete from solves where match_id = :'md2';
 delete from matches where id = :'md2';
 
+-- ---- fastest leaderboard: ranked, verified, unflagged only ----
+\set F '''f5000000-0000-0000-0000-00000000005f'''
+reset role;
+insert into auth.users (id) values (:F);
+update profiles set username = 'speedy' where id = :F;
+insert into solves (user_id, scramble, dnf, time_ms, mode, flags) values
+  (:F, 'R', false, 4000, 'ranked', '{HIGH_TPS}'),   -- flagged: ignored
+  (:F, 'U', false, 3000, 'solo', '{}'),             -- solo: ignored
+  (:F, 'F', true, null, 'ranked', '{}'),            -- DNF: ignored
+  (:F, 'D', false, 9500, 'ranked', '{}');           -- counts
+set role anon;
+select (best_ms = 9500 and solves = 1) as ok from leaderboard_fastest where user_id = :F \gset
+\if :ok \echo PASS: fastest leaderboard counts only clean ranked solves \else \echo FAIL: fastest leaderboard filter \endif
+do $$ begin perform flags from solves; raise exception 'FAIL: flags readable via anon';
+exception when insufficient_privilege then raise notice 'PASS: flags still hidden from anon'; end $$;
+reset role;
+delete from solves where user_id = :F;
+
 -- ---- function privileges ----
 set role authenticated; select set_config('request.jwt.claim.sub', :A, false);
 do $$ begin perform solve_submit(gen_random_uuid(), false, 1, 1, 1, 1, '[]', '{}'); raise exception 'FAIL: client can call solve_submit';

@@ -28,11 +28,18 @@ test.beforeAll(async () => {
     })),
   );
   if (he) throw he;
+  // Fastest: one clean ranked solve counts; a faster flagged one must not.
+  const { error: se } = await admin.from("solves").insert([
+    { user_id: userId, scramble: "R U", dnf: false, time_ms: 1777, mode: "ranked", flags: [] },
+    { user_id: userId, scramble: "R U2", dnf: false, time_ms: 1555, mode: "ranked", flags: ["LOW_MOVE_COUNT"] },
+  ]);
+  if (se) throw se;
 });
 
 test.afterAll(async () => {
   if (!userId) return;
   await admin.from("rating_history").delete().eq("user_id", userId);
+  await admin.from("solves").delete().eq("user_id", userId);
   await admin.auth.admin.deleteUser(userId);
 });
 
@@ -47,6 +54,14 @@ test("all-time and weekly leaderboards list a settled player", async ({ page }) 
   const row = weekly.locator("tbody tr", { hasText: username });
   await expect(row).toContainText("+100");
   await expect(row).toContainText("5");
+});
+
+test("fastest leaderboard ranks clean ranked singles and ignores flagged ones", async ({ page }) => {
+  await page.goto("/leaderboard?tab=fastest");
+  const row = page.getByTestId("leaderboard-fastest").locator("tbody tr", { hasText: username });
+  await expect(row).toContainText("1.78");
+  await expect(row).not.toContainText("1.56");
+  await expect(row.locator("td").last()).toHaveText("1"); // one counted solve
 });
 
 test("profile shows the rating graph with a hover readout and a table", async ({ page }) => {

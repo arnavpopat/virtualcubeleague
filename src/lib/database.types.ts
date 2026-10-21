@@ -69,6 +69,13 @@ export type Database = {
             foreignKeyName: "matches_player_a_fkey"
             columns: ["player_a"]
             isOneToOne: false
+            referencedRelation: "leaderboard_fastest"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "matches_player_a_fkey"
+            columns: ["player_a"]
+            isOneToOne: false
             referencedRelation: "leaderboard_weekly"
             referencedColumns: ["user_id"]
           },
@@ -90,6 +97,13 @@ export type Database = {
             foreignKeyName: "matches_player_b_fkey"
             columns: ["player_b"]
             isOneToOne: false
+            referencedRelation: "leaderboard_fastest"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "matches_player_b_fkey"
+            columns: ["player_b"]
+            isOneToOne: false
             referencedRelation: "leaderboard_weekly"
             referencedColumns: ["user_id"]
           },
@@ -105,6 +119,13 @@ export type Database = {
             columns: ["winner"]
             isOneToOne: false
             referencedRelation: "leaderboard_all_time"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "matches_winner_fkey"
+            columns: ["winner"]
+            isOneToOne: false
+            referencedRelation: "leaderboard_fastest"
             referencedColumns: ["user_id"]
           },
           {
@@ -178,6 +199,13 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "leaderboard_all_time"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "participants_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "leaderboard_fastest"
             referencedColumns: ["user_id"]
           },
           {
@@ -307,6 +335,13 @@ export type Database = {
             foreignKeyName: "rating_history_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
+            referencedRelation: "leaderboard_fastest"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "rating_history_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
             referencedRelation: "leaderboard_weekly"
             referencedColumns: ["user_id"]
           },
@@ -351,6 +386,13 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "leaderboard_all_time"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "room_players_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "leaderboard_fastest"
             referencedColumns: ["user_id"]
           },
           {
@@ -416,6 +458,13 @@ export type Database = {
             foreignKeyName: "room_rounds_winner_fkey"
             columns: ["winner"]
             isOneToOne: false
+            referencedRelation: "leaderboard_fastest"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "room_rounds_winner_fkey"
+            columns: ["winner"]
+            isOneToOne: false
             referencedRelation: "leaderboard_weekly"
             referencedColumns: ["user_id"]
           },
@@ -468,6 +517,13 @@ export type Database = {
             columns: ["host"]
             isOneToOne: false
             referencedRelation: "leaderboard_all_time"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "rooms_host_fkey"
+            columns: ["host"]
+            isOneToOne: false
+            referencedRelation: "leaderboard_fastest"
             referencedColumns: ["user_id"]
           },
           {
@@ -615,6 +671,13 @@ export type Database = {
             foreignKeyName: "solves_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
+            referencedRelation: "leaderboard_fastest"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "solves_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
             referencedRelation: "leaderboard_weekly"
             referencedColumns: ["user_id"]
           },
@@ -639,6 +702,15 @@ export type Database = {
           user_id: string | null
           username: string | null
           wins: number | null
+        }
+        Relationships: []
+      }
+      leaderboard_fastest: {
+        Row: {
+          best_ms: number | null
+          solves: number | null
+          user_id: string | null
+          username: string | null
         }
         Relationships: []
       }
@@ -682,6 +754,13 @@ export type Database = {
             foreignKeyName: "matches_player_a_fkey"
             columns: ["player_a"]
             isOneToOne: false
+            referencedRelation: "leaderboard_fastest"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "matches_player_a_fkey"
+            columns: ["player_a"]
+            isOneToOne: false
             referencedRelation: "leaderboard_weekly"
             referencedColumns: ["user_id"]
           },
@@ -703,6 +782,13 @@ export type Database = {
             foreignKeyName: "matches_player_b_fkey"
             columns: ["player_b"]
             isOneToOne: false
+            referencedRelation: "leaderboard_fastest"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "matches_player_b_fkey"
+            columns: ["player_b"]
+            isOneToOne: false
             referencedRelation: "leaderboard_weekly"
             referencedColumns: ["user_id"]
           },
@@ -718,6 +804,13 @@ export type Database = {
             columns: ["winner"]
             isOneToOne: false
             referencedRelation: "leaderboard_all_time"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "matches_winner_fkey"
+            columns: ["winner"]
+            isOneToOne: false
+            referencedRelation: "leaderboard_fastest"
             referencedColumns: ["user_id"]
           },
           {
