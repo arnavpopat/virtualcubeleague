@@ -64,8 +64,10 @@ client ──rpc ranked_enqueue()──▶ Postgres
 capped at ±600.
 
 Scramble pool: a `scrambles` table kept at ≥500 unused by
-`POST /api/admin/scrambles/refill` (cubing.js in Node), called by a `pg_cron`
-job via `pg_net` in production and by `pnpm scrambles:refill` in dev. The
+`POST /api/admin/scrambles/refill` (cubing.js in Node). The `vcl-scramble-refill`
+`pg_cron` job (every 5 min) calls it via `pg_net` with the service role key from
+Vault (`service_role_key`, created out of band) and a 30s timeout; manual top-up:
+`pnpm scrambles:refill`. The
 enqueue function pops one atomically, so generation is never in the hot path.
 
 ### 3.2 Async Ranked — start (reveal) and submit

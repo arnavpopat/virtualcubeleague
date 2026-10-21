@@ -440,6 +440,67 @@ do $$ begin perform has_password(); raise exception 'FAIL: anon can call has_pas
 exception when insufficient_privilege then raise notice 'PASS: has_password is for signed-in users only'; end $$;
 reset role;
 
+-- ---- account deletion ----
+\set X '''de000000-0000-0000-0000-0000000000de'''
+\set Y '''ad000000-0000-0000-0000-0000000000ad'''
+\set PH '''00000000-0000-0000-0000-000000000000'''
+reset role;
+insert into auth.users (id, raw_user_meta_data) values (:X, '{"username": "leaving"}'), (:Y, '{"username": "staying"}');
+-- a finished ranked match X (winner) vs Y, with both solves and rating history
+insert into matches (id, scramble, player_a, player_b, rating_a, rating_b, status, winner, resolved_at)
+  values ('de111111-0000-0000-0000-000000000001', 'R U', :X, :Y, 1500, 1500, 'resolved', :X, now());
+insert into participants (id, match_id, user_id) values
+  ('de222222-0000-0000-0000-000000000001', 'de111111-0000-0000-0000-000000000001', :X),
+  ('de222222-0000-0000-0000-000000000002', 'de111111-0000-0000-0000-000000000001', :Y);
+insert into solves (participant_id, match_id, user_id, scramble, time_ms, mode, moves) values
+  ('de222222-0000-0000-0000-000000000001', 'de111111-0000-0000-0000-000000000001', :X, 'R U', 9000, 'ranked', '[]'),
+  ('de222222-0000-0000-0000-000000000002', 'de111111-0000-0000-0000-000000000001', :Y, 'R U', 9900, 'ranked', '[]');
+insert into rating_history (user_id, match_id, outcome, rating_before, rating_after, rd_after) values
+  (:X, 'de111111-0000-0000-0000-000000000001', 'win', 1500, 1662, 290),
+  (:Y, 'de111111-0000-0000-0000-000000000001', 'loss', 1500, 1338, 290);
+-- X's solo solve, an open match X created and started, and a room X hosts with Y in it
+insert into solves (user_id, scramble, time_ms, mode) values (:X, 'F', 12000, 'solo');
+insert into matches (id, scramble, player_a, rating_a) values ('de111111-0000-0000-0000-000000000002', 'L', :X, 1662);
+insert into participants (match_id, user_id) values ('de111111-0000-0000-0000-000000000002', :X);
+insert into rooms (id, code, host) values ('de333333-0000-0000-0000-000000000001', 'DELETE', :X);
+insert into room_players (room_id, user_id) values ('de333333-0000-0000-0000-000000000001', :X), ('de333333-0000-0000-0000-000000000001', :Y);
+
+set role authenticated; select set_config('request.jwt.claim.sub', :X, false);
+do $$ begin perform delete_account(auth.uid()); raise exception 'FAIL: client can call delete_account';
+exception when insufficient_privilege then raise notice 'PASS: delete_account is server-only'; end $$;
+reset role; set role service_role;
+select delete_account(:X);
+reset role;
+select (not exists (select 1 from auth.users where id = :X) and not exists (select 1 from profiles where id = :X)) as ok \gset
+\if :ok \echo PASS: deletion removes the login and the profile \else \echo FAIL: login/profile remain \endif
+select (select count(*) from solves where user_id = :X) = 0 and (select count(*) from rating_history where user_id = :X) = 0 as ok \gset
+\if :ok \echo PASS: solo history and own rating history are gone \else \echo FAIL: personal data remains \endif
+select (m.player_a = :PH and m.winner = :PH and exists (select 1 from solves s where s.match_id = m.id and s.user_id = :PH and s.time_ms = 9000)) as ok
+  from matches m where m.id = 'de111111-0000-0000-0000-000000000001' \gset
+\if :ok \echo PASS: finished match kept for the opponent, credited to the placeholder \else \echo FAIL: finished match \endif
+select (select rating_after from rating_history where user_id = :Y) = 1338 as ok \gset
+\if :ok \echo PASS: opponent rating history untouched \else \echo FAIL: opponent history \endif
+select (select status from matches where id = 'de111111-0000-0000-0000-000000000002') = 'cancelled' as ok \gset
+\if :ok \echo PASS: unfinished ranked match cancelled \else \echo FAIL: open match \endif
+select not exists (select 1 from rooms where id = 'de333333-0000-0000-0000-000000000001') as ok \gset
+\if :ok \echo PASS: rooms they hosted are gone \else \echo FAIL: hosted room remains \endif
+set role authenticated; select set_config('request.jwt.claim.sub', :Y, false);
+select (select count(*) from solves where match_id = 'de111111-0000-0000-0000-000000000001') = 2 as ok \gset
+\if :ok \echo PASS: opponent still sees both solves (replay) \else \echo FAIL: opponent replay \endif
+reset role;
+set role anon;
+select not exists (select 1 from leaderboard_all_time where user_id = :PH) as ok \gset
+\if :ok \echo PASS: placeholder never shows on leaderboards \else \echo FAIL: placeholder listed \endif
+reset role; set role service_role;
+do $$ begin perform delete_account('00000000-0000-0000-0000-000000000000'); raise exception 'FAIL: placeholder deletable';
+exception when raise_exception then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'PASS: the placeholder cannot be deleted'; end $$;
+reset role;
+-- a normal user delete (dashboard / admin API) still removes the profile via the trigger
+insert into auth.users (id) values ('ab000000-0000-0000-0000-0000000000ab');
+delete from auth.users where id = 'ab000000-0000-0000-0000-0000000000ab';
+select not exists (select 1 from profiles where id = 'ab000000-0000-0000-0000-0000000000ab') as ok \gset
+\if :ok \echo PASS: deleting a login still deletes its profile (trigger) \else \echo FAIL: orphan profile \endif
+
 -- ---- function privileges ----
 set role authenticated; select set_config('request.jwt.claim.sub', :A, false);
 do $$ begin perform solve_submit(gen_random_uuid(), false, 1, 1, 1, 1, '[]', '{}'); raise exception 'FAIL: client can call solve_submit';

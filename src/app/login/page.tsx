@@ -34,6 +34,11 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           Open the reset link in the same browser where you asked for it, or request a new one here.
         </p>
       )}
+      {user?.is_anonymous && (
+        <p className="rounded border border-neutral-500/40 px-3 py-2 text-sm" data-testid="guest-banner">
+          You&apos;re playing as a guest. Register below to turn this into a real account and keep your match history.
+        </p>
+      )}
       {settings.google && (
         <div className="mx-auto w-full max-w-sm">
           <GoogleButton next={next} />
@@ -46,7 +51,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         </section>
         <section className="flex flex-col gap-4">
           <h2 className="text-2xl font-semibold">Register</h2>
-          <RegisterForm next={next} confirmEmail={settings.confirmEmail} />
+          <RegisterForm next={next} confirmEmail={settings.confirmEmail} upgradeGuest={Boolean(user?.is_anonymous)} />
         </section>
       </div>
     </div>

@@ -7,16 +7,20 @@ import { useEffect, useState } from "react";
 import { SetPasswordForm } from "@/components/SetPasswordForm";
 import { createClient } from "@/lib/supabase/client";
 import { useUser } from "@/lib/useUser";
+import { DeleteAccount } from "./DeleteAccount";
 
 export function AccountSection() {
   const user = useUser();
   const [hasPassword, setHasPassword] = useState<boolean | null>(null);
   const [saved, setSaved] = useState(false);
+  const [username, setUsername] = useState<string | null>(null);
   const userId = user && !user.is_anonymous ? user.id : null;
 
   useEffect(() => {
     if (!userId) return;
-    void createClient().rpc("has_password").then(({ data }) => setHasPassword(Boolean(data)));
+    const supabase = createClient();
+    void supabase.rpc("has_password").then(({ data }) => setHasPassword(Boolean(data)));
+    void supabase.from("profiles").select("username").eq("id", userId).maybeSingle().then(({ data }) => setUsername(data?.username ?? null));
   }, [userId]);
 
   if (!user || user.is_anonymous || hasPassword === null) return null;
@@ -47,6 +51,8 @@ export function AccountSection() {
           Password saved. You can sign in with {user.email} and this password{google ? ", or with Google" : ""}.
         </p>
       )}
+      <h3 className="mt-4 font-medium">Delete account</h3>
+      <DeleteAccount confirmWith={username ?? user.email ?? ""} />
     </section>
   );
 }

@@ -15,8 +15,12 @@ const input = "rounded border border-neutral-500/40 bg-transparent px-3 py-2";
  * Username, email ×2, password ×2. The username rides along in the sign-up's user
  * metadata; the database's new-user trigger saves it (or leaves it empty if it was
  * taken in the meantime, and /onboarding asks).
+ *
+ * For a guest (anonymous session) it *upgrades* the current account instead, so the
+ * guest's id and match history carry over: email + password are set now, the email is
+ * confirmed by link, and the username is applied once it is (claimPendingUsername).
  */
-export function RegisterForm({ next, confirmEmail }: { next: string; confirmEmail: boolean }) {
+export function RegisterForm({ next, confirmEmail, upgradeGuest = false }: { next: string; confirmEmail: boolean; upgradeGuest?: boolean }) {
   const router = useRouter();
   const hydrated = useHydrated();
   const [username, setUsername] = useState("");
@@ -59,6 +63,26 @@ export function RegisterForm({ next, confirmEmail }: { next: string; confirmEmai
     setBusy(true);
     // Sign-up waits for the confirmation email to be handed to the mail server; say so if that's slow.
     const slowTimer = setTimeout(() => setSlow(true), 8000);
+    if (upgradeGuest) {
+      const { error: upErr } = await createClient().auth.updateUser(
+        { email: email.trim(), password, data: { username } },
+        { emailRedirectTo: confirmEmailRedirect() },
+      );
+      clearTimeout(slowTimer);
+      setSlow(false);
+      setBusy(false);
+      if (upErr) {
+        setError(
+          upErr.code === "email_exists" ? "An account with that email already exists. Sign in instead."
+            : (upErr.status ?? 0) >= 500 ? "We couldn't send the confirmation email just now. Try again in a minute."
+            : upErr.code === "weak_password" ? `Choose a stronger password (at least ${MIN_PASSWORD} characters).`
+            : upErr.message,
+        );
+        return;
+      }
+      setSentTo(email.trim());
+      return;
+    }
     const { data, error: err } = await createClient().auth.signUp({
       email: email.trim(),
       password,
@@ -90,11 +114,12 @@ export function RegisterForm({ next, confirmEmail }: { next: string; confirmEmai
       <div className="flex flex-col gap-3 rounded border border-neutral-500/30 px-4 py-3 text-sm" data-testid="register-sent">
         <p>
           Almost done. We sent a confirmation link to <strong>{sentTo}</strong>. Open it on any device and you&apos;re in.
+          {upgradeGuest && " Until then you're still playing as a guest."}
         </p>
         <button
           className="self-start underline"
           onClick={() => createClient().auth.resend({
-            type: "signup", email: sentTo,
+            type: upgradeGuest ? "email_change" : "signup", email: sentTo,
             options: { emailRedirectTo: confirmEmailRedirect() },
           })}
         >

@@ -13,6 +13,9 @@ const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SU
 });
 const run = Date.now().toString(36);
 const hosts: string[] = [];
+// The host types with no delay; the guest must lose even when a loaded machine slows the
+// host's keystrokes (seen: host 2.05s vs guest 1.82s at 40ms/key).
+const GUEST_KEY_DELAY_MS = 150;
 
 async function host(browser: Browser, tag: string): Promise<Page> {
   const email = `e2e-live-${run}-${tag}@vcl-e2e.test`;
@@ -81,7 +84,7 @@ test("single solve with a guest: synced start, hidden opponent time, result, rep
   await expect(hostAsSeenByGuest).not.toContainText(/\d+\.\d\d/);
   await expect(h.getByTestId("player-opponent")).toHaveAttribute("data-status", "Solving…");
 
-  await solve(g, 40);
+  await solve(g, GUEST_KEY_DELAY_MS);
   await expect(h.getByTestId("round-result")).toContainText("You won the match", { timeout: 15_000 });
   await expect(g.getByTestId("round-result")).toContainText("won the match");
   await expect(g.getByTestId("replay")).toHaveAttribute("data-state", "ended");
@@ -101,7 +104,7 @@ test("best of 3: winning two rounds ends the match", async ({ browser }) => {
   for (let round = 1; round <= 2; round++) {
     await readyUp(h, g);
     await solve(h, 0);
-    await solve(g, 40);
+    await solve(g, GUEST_KEY_DELAY_MS);
     await expect(h.getByTestId("round-result")).toContainText(round === 1 ? "Round 1: You won" : "You won the match", { timeout: 15_000 });
   }
   await expect(h.getByTestId("player-me")).toContainText("2");

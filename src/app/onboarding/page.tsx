@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { claimPendingUsername } from "@/lib/auth";
 import { safeNext } from "@/lib/redirect";
 import { createClient } from "@/lib/supabase/server";
 import { UsernameForm } from "./UsernameForm";
@@ -11,8 +12,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect(`/login?next=${encodeURIComponent("/onboarding")}`);
-  const { data: profile } = await supabase.from("profiles").select("username").eq("id", user.id).single();
-  if (profile?.username) redirect(next);
+  if (await claimPendingUsername(supabase, user)) redirect(next);
 
   return (
     <div className="mx-auto flex max-w-sm flex-col gap-6 px-4 py-20">
