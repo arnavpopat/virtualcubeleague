@@ -1,0 +1,315 @@
+\set ON_ERROR_STOP 1
+\set QUIET 1
+-- Schema security & behavior tests. Run via tests/db/run.sh; every check prints PASS or FAIL.
+\set A '''aaaaaaaa-0000-0000-0000-000000000001'''
+\set B '''bbbbbbbb-0000-0000-0000-000000000002'''
+\set C '''cccccccc-0000-0000-0000-000000000003'''
+\set G '''99999999-0000-0000-0000-000000000009'''
+-- setup as superuser
+insert into auth.users (id) values (:A),(:B),(:C);
+insert into auth.users (id, is_anonymous) values (:G, true);
+insert into scrambles (scramble) select 'R U F' || g from generate_series(1, 20) g;
+select 'profiles auto-created: ' || count(*) from profiles;
+
+-- ---- profile guard (#4) ----
+set role authenticated; select set_config('request.jwt.claim.sub', :A, false);
+update profiles set username = 'alice' where id = auth.uid();
+do $$ begin
+  update profiles set rating = 3000 where id = auth.uid();
+  raise exception 'FAIL #4: client changed own rating';
+exception when insufficient_privilege then raise notice 'PASS #4: rating not client-writable';
+end $$;
+do $$ begin
+  update profiles set username = 'x' where id = auth.uid();
+  raise exception 'FAIL: bad username accepted';
+exception when check_violation then raise notice 'PASS: username format enforced';
+end $$;
+select set_config('request.jwt.claim.sub', :B, false); update profiles set username='bob' where id=auth.uid();
+select set_config('request.jwt.claim.sub', :C, false); update profiles set username='carl' where id=auth.uid();
+
+-- ---- ranked: A creates, starts ----
+select set_config('request.jwt.claim.sub', :A, false);
+select ranked_enqueue() as m1 \gset
+select ranked_enqueue() = :'m1' as idempotent \gset
+\if :idempotent \echo PASS: enqueue idempotent \else \echo FAIL: enqueue not idempotent \endif
+do $$ begin
+  perform scramble from matches;
+  raise exception 'FAIL #2/#3: matches.scramble readable';
+exception when insufficient_privilege then raise notice 'PASS: matches.scramble hidden';
+end $$;
+select count(*) as n from my_matches \gset
+\echo PASS #1/#2: my_matches works (:n rows)
+
+-- B tries to claim before A started: should create a new match, not claim A's
+select set_config('request.jwt.claim.sub', :B, false);
+select ranked_enqueue() <> :'m1' as separate \gset
+\if :separate \echo PASS #9: unstarted match not claimable \else \echo FAIL #9 \endif
+reset role; delete from matches where player_a = :B; update scrambles set used=false where scramble not in (select scramble from matches);
+set role authenticated;
+
+-- stranger C cannot start A's open match (#5)
+select set_config('request.jwt.claim.sub', :C, false);
+do $$ begin
+  perform * from match_start((select id from matches limit 1));
+  raise exception 'FAIL #5: stranger started match';
+exception when raise_exception then
+  if sqlerrm like 'FAIL%' then raise; end if;
+  raise notice 'PASS #5: stranger rejected (%)', sqlerrm;
+end $$;
+select set_config('request.jwt.claim.sub', :C, false);
+do $$ begin
+  perform * from match_start('aaaaaaaa-0000-0000-0000-000000000000'::uuid);
+exception when raise_exception then raise notice 'PASS: nonexistent match rejected';
+end $$;
+
+select set_config('request.jwt.claim.sub', :A, false);
+select participant_id as pa, scramble as scr from match_start(:'m1') \gset
+\echo A started, scramble = :scr
+do $$ begin
+  perform * from match_start((select id from my_matches limit 1));
+  raise exception 'FAIL: double start allowed';
+exception when raise_exception then
+  if sqlerrm like 'FAIL%' then raise; end if;
+  raise notice 'PASS: second start rejected (%)', sqlerrm;
+end $$;
+
+
+-- B claims A's match now
+select set_config('request.jwt.claim.sub', :B, false);
+select ranked_enqueue() = :'m1' as claimed \gset
+\if :claimed \echo PASS: B claimed the started match \else \echo FAIL B did not claim \endif
+select participant_id as pb from match_start(:'m1') \gset
+
+-- server submits both (service role)
+reset role; set role service_role;
+select solve_submit(:'pa', false, 12345, 60, 50, 3000, '[{"m":"R","t":0}]', '{HIGH_TPS}') is not null as ok \gset
+select solve_submit(:'pb', false, 15000, 62, 52, 4000, '[{"m":"U","t":0}]', '{}') is not null as ok \gset
+reset role;
+select (status = 'resolved' and winner = :A) as ok from matches where id = :'m1' \gset
+\if :ok \echo PASS: faster solve wins ranked match \else \echo FAIL: ranked resolution \endif
+select (round(rating::numeric,2) = 1662.31 and wins = 1) as ok from profiles where id = :A \gset
+\if :ok \echo PASS: Glicko-2 rating applied (1500 -> 1662.31) \else \echo FAIL: rating update \endif
+
+-- replay visibility (#7) and flags hidden (#3)
+set role authenticated; select set_config('request.jwt.claim.sub', :A, false);
+select count(*) as visible from solves where match_id = :'m1' \gset
+
+select (count(*) = 2) as both from solves where match_id = :'m1' \gset
+\if :both \echo PASS #7: opponent solve visible after resolve \else \echo FAIL #7 \endif
+do $$ begin
+  perform flags from solves;
+  raise exception 'FAIL #3: flags readable';
+exception when insufficient_privilege then raise notice 'PASS #3: solves.flags hidden';
+end $$;
+select set_config('request.jwt.claim.sub', :C, false);
+select count(*) as cvis from solves where match_id = :'m1' \gset
+select :cvis = 0 as ok \gset
+\if :ok \echo PASS: stranger cannot see match solves \else \echo FAIL: stranger sees solves \endif
+
+-- ---- rooms ----
+select set_config('request.jwt.claim.sub', :A, false);
+select room_create('bo3') as code \gset
+\echo PASS #8: room code generated = :code
+select set_config('request.jwt.claim.sub', :G, false);
+do $$ begin perform room_create('single'); raise exception 'FAIL: guest created room';
+exception when raise_exception then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'PASS: guest cannot create room'; end $$;
+select room_join(:'code') is not null as joined \gset
+select count(*) as np from room_players \gset
+\echo PASS #6: room_players readable without recursion (:np players)
+
+-- realtime: private room channels (members receive + track presence; nobody but the server broadcasts)
+reset role;
+insert into realtime.messages (topic, extension, payload) values ('room:' || :'code', 'broadcast', '{}');
+set role authenticated;
+select set_config('realtime.topic', 'room:' || :'code', false);
+select set_config('request.jwt.claim.sub', :A, false);
+select count(*) = 1 as ok from realtime.messages \gset
+\if :ok \echo PASS: member receives room broadcasts \else \echo FAIL: member cannot receive broadcasts \endif
+do $$ begin
+  insert into realtime.messages (topic, extension, payload)
+    values (current_setting('realtime.topic'), 'broadcast', '{"event":"round_result"}');
+  raise exception 'FAIL: client sent a broadcast';
+exception when insufficient_privilege then raise notice 'PASS: clients cannot send broadcasts';
+end $$;
+insert into realtime.messages (topic, extension, payload) values ('room:' || :'code', 'presence', '{}');
+\echo PASS: member can track presence
+select set_config('request.jwt.claim.sub', :C, false);
+select count(*) = 0 as ok from realtime.messages \gset
+\if :ok \echo PASS: non-member cannot receive room messages \else \echo FAIL: non-member receives room messages \endif
+do $$ begin
+  insert into realtime.messages (topic, extension, payload) values (current_setting('realtime.topic'), 'presence', '{}');
+  raise exception 'FAIL: non-member tracked presence';
+exception when insufficient_privilege then raise notice 'PASS: non-member cannot track presence';
+end $$;
+select set_config('request.jwt.claim.sub', :G, false);
+select room_ready(:'code', true) as r1 \gset
+select set_config('request.jwt.claim.sub', :A, false);
+select room_ready(:'code', true) as allready \gset
+\echo all ready: :allready
+reset role; set role service_role;
+select id as rr1 from room_start_round(:'code') \gset
+-- scramble is refused during the countdown
+reset role; set role authenticated; select set_config('request.jwt.claim.sub', :A, false);
+select set_config('vcl.rr', :'rr1', false);
+do $$ begin
+  perform room_round_scramble(current_setting('vcl.rr')::uuid);
+  raise exception 'FAIL: scramble returned before starts_at';
+exception when raise_exception then
+  if sqlerrm like 'FAIL%' then raise; end if;
+  raise notice 'PASS: scramble refused before starts_at (%)', sqlerrm;
+end $$;
+reset role; update room_rounds set starts_at = now() - interval '1 second';
+set role authenticated; select set_config('request.jwt.claim.sub', :A, false);
+select room_round_scramble(:'rr1') is not null as ok \gset
+\if :ok \echo PASS: member gets scramble once starts_at passes \else \echo FAIL: member scramble \endif
+select set_config('request.jwt.claim.sub', :C, false);
+do $$ begin
+  perform room_round_scramble(current_setting('vcl.rr')::uuid);
+  raise exception 'FAIL: non-member got room scramble';
+exception when raise_exception then
+  if sqlerrm like 'FAIL%' then raise; end if;
+  raise notice 'PASS: non-member cannot fetch room scramble (%)', sqlerrm;
+end $$;
+reset role;
+set role authenticated; select set_config('request.jwt.claim.sub', :A, false);
+do $$ begin perform scramble from room_rounds; raise exception 'FAIL #3: room scramble readable';
+exception when insufficient_privilege then raise notice 'PASS #3: room_rounds.scramble hidden'; end $$;
+select count(*) as nr from room_rounds \gset
+\echo member sees :nr round(s)
+select set_config('request.jwt.claim.sub', :C, false);
+select count(*) as cr from room_rounds \gset
+select :cr = 0 as ok \gset
+\if :ok \echo PASS: non-member cannot see rounds \else \echo FAIL: non-member sees rounds \endif
+reset role; set role service_role;
+select solve_submit(p.id, false, case when p.user_id = :A then 9000 else 9005 end, 55, 45, 2000, '[]', '{}')
+  from participants p where room_round_id = :'rr1';
+reset role;
+select (winner is null and resolved_at is not null) as ok from room_rounds where id = :'rr1' \gset
+\if :ok \echo PASS: times within 10ms are a draw \else \echo FAIL: draw rule \endif
+select (status = 'lobby') as ok from rooms where code = :'code' \gset
+\if :ok \echo PASS: bo3 room returns to lobby after round 1 \else \echo FAIL: room status after round \endif
+
+-- ---- housekeeping (#9 stuck claims) ----
+-- B claims a fresh match from C, never starts; C started
+set role authenticated; select set_config('request.jwt.claim.sub', :C, false);
+select ranked_enqueue() as m2 \gset
+select participant_id as pc from match_start(:'m2') \gset
+select set_config('request.jwt.claim.sub', :B, false);
+select ranked_enqueue() as mb \gset
+select :'mb' <> :'m2' as ok \gset
+\if :ok \echo PASS: rating window respected (B 1338 vs C 1500, window +-100) \else \echo FAIL: matched outside window \endif
+reset role;
+delete from matches where id = :'mb';
+update scrambles set used = false where scramble not in (select scramble from matches);
+update matches set created_at = now() - interval '20 minutes' where id = :'m2';
+set role authenticated; select set_config('request.jwt.claim.sub', :B, false);
+select ranked_enqueue() = :'m2' as ok \gset
+\if :ok \echo PASS: window widens with match age (+-200 after 20 min) \else \echo FAIL: window did not widen \endif
+reset role;
+update matches set claimed_at = now() - interval '11 minutes' where id = :'m2';
+set role service_role; select housekeeping(); reset role;
+select (status = 'open' and player_b is null and claimed_at is null) as ok from matches where id = :'m2' \gset
+\if :ok \echo PASS #9: unstarted claim released after 10 min \else \echo FAIL #9: claim not released \endif
+-- C's deadline passes -> DNF -> match stays open and claimable
+update participants set deadline_at = now() - interval '1 second' where id = :'pc';
+set role service_role; select housekeeping(); reset role;
+select (status = 'open') as ok from matches where id = :'m2' \gset
+\if :ok \echo PASS: creator DNF stays in pool \else \echo FAIL: creator DNF match not open \endif
+select rating as c_before from profiles where id = :C \gset
+set role authenticated; select set_config('request.jwt.claim.sub', :B, false);
+select ranked_enqueue() = :'m2' as ok \gset
+\if :ok \echo PASS: DNF match claimed by next player \else \echo FAIL: DNF match not claimed \endif
+select participant_id as pb2 from match_start(:'m2') \gset
+reset role; set role service_role;
+select solve_submit(:'pb2', false, 20000, 70, 60, 5000, '[]', '{}') is not null as ok \gset
+reset role;
+select (m.status = 'resolved' and m.winner = :B and p.rating < :c_before) as ok
+  from matches m, profiles p where m.id = :'m2' and p.id = :C \gset
+\if :ok \echo PASS: claimer beats DNF, abandoner loses rating \else \echo FAIL: DNF resolution \endif
+-- creator who never pressed Start: cancelled after 10 min
+set role authenticated; select set_config('request.jwt.claim.sub', :A, false);
+select ranked_enqueue() as m3 \gset
+reset role; update matches set created_at = now() - interval '11 minutes' where id = :'m3';
+set role service_role; select housekeeping(); reset role;
+select (status = 'cancelled') as ok from matches where id = :'m3' \gset
+\if :ok \echo PASS: never-started match cancelled \else \echo FAIL: never-started match \endif
+
+-- ---- inspection enforced by solve_submit, not the client ----
+-- A: revealed 25s ago, 10s solve -> 15s inspection, within 15s + 5s slack.
+-- C: revealed 60s ago, 10s solve -> 50s inspection -> DNF.
+reset role;
+insert into matches (id, scramble, player_a, player_b, rating_a, rating_b, status, claimed_at)
+  values ('33333333-3333-3333-3333-333333333333', 'L D B', :A, :C, 1500, 1500, 'both_claimed', now());
+insert into participants (id, match_id, user_id, started_at) values
+  ('44444444-4444-4444-4444-444444444441', '33333333-3333-3333-3333-333333333333', :A, now() - interval '25 seconds'),
+  ('44444444-4444-4444-4444-444444444442', '33333333-3333-3333-3333-333333333333', :C, now() - interval '60 seconds');
+set role service_role;
+select solve_submit('44444444-4444-4444-4444-444444444441', false, 10000, 50, 40, 0, '[]', '{}') is not null as ok \gset
+select solve_submit('44444444-4444-4444-4444-444444444442', false, 10000, 50, 40, 0, '[]', '{}') is not null as ok \gset
+reset role;
+select (not dnf) as ok from solves where participant_id = '44444444-4444-4444-4444-444444444441' \gset
+\if :ok \echo PASS: 15s inspection within slack accepted \else \echo FAIL: legit inspection rejected \endif
+select (dnf and 'INSPECTION' = any(flags)) as ok from solves where participant_id = '44444444-4444-4444-4444-444444444442' \gset
+\if :ok \echo PASS: 50s inspection is DNF despite client claiming 0 \else \echo FAIL: long inspection accepted \endif
+select (winner = :A) as ok from matches where id = '33333333-3333-3333-3333-333333333333' \gset
+\if :ok \echo PASS: inspection DNF loses the match \else \echo FAIL: inspection DNF resolution \endif
+
+-- ---- abandoned match: unclaimed 24h ----
+-- B started and DNF'd -> bye, but B loses rating. C finished -> bye, no change, solve becomes solo.
+reset role;
+insert into matches (id, scramble, player_a, rating_a, created_at) values
+  ('55555555-5555-5555-5555-555555555555', 'B2 L', :B, 1500, now() - interval '25 hours'),
+  ('66666666-6666-6666-6666-666666666666', 'D2 F', :C, 1500, now() - interval '25 hours');
+insert into participants (id, match_id, user_id, started_at, deadline_at) values
+  ('77777777-7777-7777-7777-777777777771', '55555555-5555-5555-5555-555555555555', :B,
+   now() - interval '25 hours', now() - interval '24 hours'),
+  ('77777777-7777-7777-7777-777777777772', '66666666-6666-6666-6666-666666666666', :C,
+   now() - interval '20 seconds', now() + interval '9 minutes');
+set role service_role;
+select solve_submit('77777777-7777-7777-7777-777777777772', false, 10000, 50, 40, 0, '[]', '{}') is not null as ok \gset
+reset role;
+select rating as b_before, losses as b_losses from profiles where id = :B \gset
+select rating as c_before from profiles where id = :C \gset
+set role service_role; select housekeeping(); reset role;
+select (m.status = 'bye' and p.rating < :b_before and p.losses = :b_losses + 1
+        and exists (select 1 from rating_history h where h.match_id = m.id and h.user_id = :B and h.outcome = 'loss')) as ok
+  from matches m, profiles p where m.id = '55555555-5555-5555-5555-555555555555' and p.id = :B \gset
+\if :ok \echo PASS: abandoned unclaimed match costs the creator rating \else \echo FAIL: abandon was free \endif
+select (m.status = 'bye' and p.rating = :c_before and s.mode = 'solo') as ok
+  from matches m, profiles p, solves s
+ where m.id = '66666666-6666-6666-6666-666666666666' and p.id = :C and s.match_id = m.id \gset
+\if :ok \echo PASS: finished unclaimed match is a bye, solve counted as solo \else \echo FAIL: normal bye \endif
+
+-- ---- leaderboard uses effective (inactivity-grown) RD ----
+update profiles set rd = 50, rating_updated_at = now() where id = :A;
+update profiles set rd = 50, rating_updated_at = now() - interval '200 days' where id = :B;
+set role anon;
+select (exists (select 1 from leaderboard_all_time where user_id = :A)
+        and not exists (select 1 from leaderboard_all_time where user_id = :B)) as ok \gset
+\if :ok \echo PASS: inactive player drops off leaderboard \else \echo FAIL: leaderboard RD \endif
+reset role;
+select (exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'rating_history')
+        and not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime'
+                        and tablename in ('matches', 'solves', 'room_rounds', 'scrambles'))) as ok \gset
+\if :ok \echo PASS: only rating_history published to Postgres Changes \else \echo FAIL: realtime publication \endif
+
+-- ---- function privileges ----
+set role authenticated; select set_config('request.jwt.claim.sub', :A, false);
+do $$ begin perform solve_submit(gen_random_uuid(), false, 1, 1, 1, 1, '[]', '{}'); raise exception 'FAIL: client can call solve_submit';
+exception when insufficient_privilege then raise notice 'PASS: solve_submit is server-only'; end $$;
+do $$ begin perform housekeeping(); raise exception 'FAIL: client can call housekeeping';
+exception when insufficient_privilege then raise notice 'PASS: housekeeping is server-only'; end $$;
+do $$ begin perform * from scrambles; raise exception 'FAIL: scrambles readable';
+exception when insufficient_privilege then raise notice 'PASS: scramble pool hidden'; end $$;
+select count(*) as lb from leaderboard_weekly \gset
+\echo PASS: leaderboard_weekly queryable (:lb rows)
+reset role;
+select (provolatile = 's') as ok from pg_proc where proname = 'effective_rd' \gset
+\if :ok \echo PASS #10: effective_rd is STABLE \else \echo FAIL #10 \endif
+-- glicko vectors
+select (round(r_new::numeric,2) = 1507.26 and round(rd_new::numeric,2) = 50.54) as ok from glicko2_update(1500,50,0.06,1500,50,1) \gset
+\if :ok \echo PASS: Glicko vector established-equal win \else \echo FAIL: Glicko vector 1 \endif
+select (round(r_new::numeric,2) = 1662.31 and round(rd_new::numeric,2) = 290.32) as ok from glicko2_update(1500,350,0.06,1500,350,1) \gset
+\if :ok \echo PASS: Glicko vector new-player win \else \echo FAIL: Glicko vector 2 \endif
+select (round(r_new::numeric,2) = 1511.06) as ok from glicko2_update(1500,50,0.06,1700,50,1) \gset
+\if :ok \echo PASS: Glicko vector upset win \else \echo FAIL: Glicko vector 3 \endif

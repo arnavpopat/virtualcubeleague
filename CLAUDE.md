@@ -1,0 +1,109 @@
+# VirtualCubeLeague (VCL)
+
+Ranked 1v1 virtual speedcubing. Players solve a 3x3 cube with the keyboard
+(cstimer-style virtual cube). Three modes: Solo practice, Async Ranked
+(matchmade by rating, opponent may have already solved), and Live Private
+Match (share a link, race in real time).
+
+Read these before writing code, in this order:
+
+1. `docs/SPEC.md` — product rules. The source of truth for behavior.
+2. `docs/ARCHITECTURE.md` — system design, data flow, security model.
+3. `docs/CUBE_ENGINE.md` — cube state model, keymap, move log, verification.
+4. `docs/RATING.md` — Glicko-2 rating system.
+5. `supabase/schema.sql` — database schema, RLS, SQL functions.
+6. `docs/API.md` — server endpoints and realtime events.
+7. `docs/BUILD_ORDER.md` — phased implementation plan. Follow it in order.
+
+## Stack (do not substitute without asking)
+
+- Next.js 15, App Router, TypeScript strict, React 19
+- Tailwind CSS
+- Supabase: Postgres, Auth, Realtime (Broadcast + Presence), RLS
+- `@supabase/supabase-js` + `@supabase/ssr`
+- three.js for the 3D cube renderer (plain three.js, not react-three-fiber)
+- `cubing` (cubing.js) **server-side only**, for random-state scrambles
+- Vitest for unit tests, Playwright for e2e
+- pnpm
+- Deployed on Vercel (app) + Supabase (backend)
+
+## Hard rules
+
+- **The cube engine (`src/engine/`) has zero dependencies and no DOM access.**
+  It must run identically in the browser and in Node (server verification).
+- **Never trust client-reported times.** The server recomputes solve time
+  from the move log and verifies the solve by replaying moves on the scramble.
+  See `docs/CUBE_ENGINE.md` § Verification.
+- **Scrambles are generated server-side** and revealed only when a player
+  commits to a solve. Revealing a scramble creates a participant row with
+  `started_at`. No submission before the deadline = DNF.
+- **All rating updates happen in Postgres functions** (`supabase/schema.sql`),
+  never in client code.
+- **No streaming of opponent moves during a race.** Opponents only see a
+  status (`solving` / `finished`) until both are done. Replays are shown
+  only after the match resolves.
+- **Live room channels are private.** Only members receive; clients never
+  send broadcasts (RLS on `realtime.messages`). The round scramble is fetched
+  with `room_round_scramble` at `starts_at`, never broadcast.
+- **The cube must be fast.** Follow `docs/CUBE_ENGINE.md` § 9 Performance:
+  input outside React, zero per-frame allocation, interrupting animations.
+- Do not copy code from cstimer (GPL-3.0). Write the engine from the spec.
+- Do not use the word "Rubik's" anywhere in UI or marketing copy. Use "cube".
+- Private (link) matches are **unrated**. Only matchmade Async Ranked affects
+  rating.
+
+## Commands
+
+```
+pnpm dev              # next dev
+pnpm build
+pnpm test             # vitest run
+pnpm test:watch
+pnpm e2e              # playwright test
+pnpm lint
+pnpm typecheck        # tsc --noEmit
+supabase start        # local Supabase (Docker)
+supabase db reset     # re-apply supabase/schema.sql + seed
+pnpm gen:types        # supabase gen types typescript --local > src/lib/database.types.ts
+```
+
+## Project layout
+
+```
+src/
+  engine/           pure cube logic: state, moves, keymap, scramble apply, verify
+  renderer/         three.js cube renderer (browser only)
+  lib/              supabase clients, glicko2, utils
+  app/              Next.js routes
+    (marketing)/    landing page
+    solo/           practice mode
+    ranked/         async ranked queue + match pages
+    r/[code]/       live private rooms
+    api/            route handlers (see docs/API.md)
+  components/
+supabase/
+  schema.sql        full schema; keep this the single source of truth
+  seed.sql
+  functions/        Supabase Edge Functions (scramble generation)
+docs/
+tests/
+  engine/           vitest, exhaustive engine tests
+  db/               schema security/behavior tests (plain Postgres + Supabase stub)
+  e2e/              playwright
+```
+
+## Conventions
+
+- Server Actions or Route Handlers for mutations; RPC (`supabase.rpc`) for
+  anything that must be atomic (claiming a match, submitting a solve).
+- Every table has RLS enabled. Clients read through views/RLS, write only
+  through SQL functions marked `security definer`.
+- Supabase grants `anon`/`authenticated` full access to new tables, and a
+  column-level revoke does nothing while that grant exists. When you add a
+  table or column, follow the grants section of `supabase/schema.sql`:
+  revoke table-wide, grant only safe columns. Give every new function an
+  explicit `EXECUTE` grant. Run `tests/db/run.sh` after any schema change.
+- Keep `src/engine` 100% covered by tests. It's the trust boundary.
+- Prefer small files. One React component per file.
+- Commit after each phase in `docs/BUILD_ORDER.md` with a message naming the
+  phase.

@@ -1,0 +1,109 @@
+# Build Order
+
+Work phase by phase. Each phase ends with tests passing, `pnpm typecheck`
+clean, and a commit. Don't start the next phase until the current one runs.
+Ask before deviating from the stack or spec.
+
+## Phase 0 — Scaffold
+- `pnpm create next-app` (TS, App Router, Tailwind, src dir, eslint).
+- Add vitest, playwright, `@supabase/supabase-js`, `@supabase/ssr`, `three`,
+  `@types/three`, `zod`.
+- `supabase init`, copy `supabase/schema.sql` into
+  `supabase/migrations/0001_init.sql` (keep `schema.sql` as the readable
+  source; regenerate the migration from it when it changes).
+- `supabase start`, `supabase db reset`, `pnpm gen:types`.
+- Run `tests/db/run.sh` (see the header of that file) and confirm every line
+  is PASS.
+- Scripts in `package.json` as listed in `CLAUDE.md`.
+- **Done when:** `pnpm dev` shows a page and `supabase status` is healthy.
+
+## Phase 1 — Engine (no UI)
+- `src/engine/cube.ts`, `moves.ts`, `scramble.ts`, `log.ts`, `verify.ts`,
+  `keymap.ts` per `docs/CUBE_ENGINE.md`.
+- `tests/engine/*.test.ts`: identities, known scrambles, verification
+  pass/fail cases, flag thresholds, QTM/HTM counts, keymap table.
+- Generate fixtures: a Node script using `cubing` to produce 20
+  `(scramble, facelets)` pairs into `tests/engine/fixtures.json`. (`cubing`
+  is a devDependency only.)
+- **Done when:** engine coverage 100%, all identities pass.
+
+## Phase 2 — Renderer + Solo mode
+- `src/renderer/CubeRenderer.ts` (three.js).
+- `components/SolveSurface.tsx`: keyboard → engine → renderer; inspection,
+  timer, auto-stop on solved; emits `MoveLog`.
+- `/solo`: local scramble (client-side random-*move* scramble is acceptable
+  for anonymous solo only; signed-in solo pulls from server), session stats,
+  ao5/ao12, settings for animation speed.
+- `/settings`: keymap rebinding UI, colors, anim duration (persist to
+  `profiles` when signed in, else localStorage).
+- **Done when:** the CUBE_ENGINE.md § 9 performance tests pass (20 TPS
+  synthetic input, no frame > 25ms, p95 input latency < 16ms), you can solve
+  by hand at 10+ TPS with no visible lag, and the timer stops itself when
+  solved.
+
+## Phase 3 — Auth + profiles
+- Magic link + Google via Supabase Auth; `@supabase/ssr` middleware.
+- Username claim flow on first login.
+- `/u/[username]` profile page (static parts; rating graph in phase 5).
+- `/api/solo/submit` with verification; solo history on profile.
+- **Done when:** sign in, set username, solo solves appear in history.
+
+## Phase 4 — Async Ranked
+- Scramble pool: Edge Function `scramble` + local refill route.
+- `/ranked`: Ranked button → `ranked_enqueue` → navigate to
+  `/ranked/m/[id]`.
+- Match page states: `pre-start` (Start button, warns about commitment) →
+  `inspecting` → `solving` → `submitted` (opponent status) → `resolved`
+  (result + rating delta + replay).
+- `POST /api/solve/submit` full verification path.
+- Pending matches list + polling (every 10s while on `/ranked`), and
+  resolution toasts from a Postgres Changes subscription to INSERTs on
+  `rating_history` filtered to `user_id=eq.<me>` (the only published table).
+- Housekeeping cron verified locally (`select housekeeping()`).
+- Extend `tests/db/security_test.sql` (or port it to pgTAP under
+  `supabase/tests/`) for anything new.
+- Tests: SQL tests via `pgTAP` or a vitest suite against local Supabase for
+  `ranked_enqueue` (window widening, no self-match, no repeat opponent, skip
+  locked under concurrency), `resolve_match_if_ready`, Glicko numbers vs
+  `src/lib/glicko2.ts`.
+- **Done when:** two browsers can play a full async match and ratings move
+  correctly, including DNF via timeout.
+
+## Phase 5 — Leaderboard, rating history, replays
+- `/leaderboard` page with All-time and Weekly tabs (`leaderboard_all_time`, `leaderboard_weekly` views); rating graph on profile from `rating_history`.
+- `Replay.tsx`: side-by-side playback of two `MoveLog`s with rate control
+  and a scrubber; used on resolved match pages.
+
+## Phase 6 — Live private matches
+- `src/lib/live/transport.ts` + Supabase Realtime implementation.
+- `/r/[code]`: lobby (presence list, ready toggle, format select for host),
+  countdown synced to `starts_at` with server time offset, race view with
+  `OpponentStatus` (Solving…/Finished only), results + replay, rematch.
+- Route handlers: `/api/room/start`, `/api/room/forfeit`,
+  `/api/room/rematch`, `/api/time`.
+- Private room channels (`config: { private: true }`); server broadcasts
+  target the private channel. Scramble fetched with `room_round_scramble`
+  at `starts_at`, never broadcast.
+- Anonymous guest join; prompt to create an account afterwards.
+- Bo3 / Ao5 scoring on the client from `round_result` events; `match_result`
+  from server.
+- e2e (Playwright, two contexts): create room → join → ready → race →
+  results → rematch; disconnect → forfeit after 30s; a non-member can't
+  receive room events; a member's attempt to send a broadcast is rejected.
+- **Done when:** a link sent to a friend produces a complete live race.
+
+## Phase 7 — Anti-cheat admin + polish
+- `/admin`: flagged solves with replay, admin gate on `profiles.is_admin`.
+- Landing page with a live demo cube.
+- Keyboard shortcut cheat sheet overlay (`?`).
+- Mobile: show a "desktop keyboard required" screen on solve routes.
+- OpenGraph images for match results (share link after a win).
+
+## Phase 8 — Launch
+- Vercel project, env vars, Supabase prod project, run migrations.
+- Enable `vcl-scramble-refill` cron with vault secret.
+- Realtime settings: turn **off** "Allow public access" (room channels are
+  private-only).
+- Spend caps on both Supabase and Vercel.
+- Playwright smoke test against prod.
+- PostHog (optional).

@@ -1,0 +1,173 @@
+# VCL Product Spec
+
+## 1. Overview
+
+VirtualCubeLeague is a web game where players solve a virtual 3x3 cube using
+the keyboard and race others. The reference experiences are:
+
+- **cstimer's virtual cube** for the solving feel and keymap.
+- **playqueensgame's ranked mode** for the async 1v1 + Elo loop: you get
+  matched by rating, both players solve the same puzzle on their own time, and
+  the result resolves when both are done.
+
+Puzzle: 3x3 only at launch. The data model must allow adding 2x2, 4x4, etc.
+later (`puzzle` column everywhere a scramble appears).
+
+## 2. Modes
+
+### 2.1 Solo
+- Unlimited scrambles, no account required.
+- Shows time, move count, TPS, and session stats (ao5, ao12, best).
+- Solves are saved to the account if signed in (for personal history).
+- Never affects rating.
+
+### 2.2 Async Ranked (the core mode)
+- Requires account.
+- Player clicks **Ranked**. Server either:
+  a. **Joins an open match**: finds a match created by another player with a
+     rating near theirs where that player has already solved (or is solving),
+     or
+  b. **Creates a new match** with a fresh scramble; this player becomes
+     `player_a`. The match stays open until another player claims it.
+- Both players get **the same scramble**. No scramble luck.
+- Player sees the scramble only when they press **Start**. Pressing Start is a
+  commitment: a `participant` row is written with `started_at`. If they
+  navigate away, refresh, or never submit, the server marks it **DNF** at
+  `started_at + 10 min`. Start works once per player per match; a refresh or
+  second tab can't reveal the scramble again.
+- A finished solve is kept in `localStorage` until the server acknowledges
+  it, and the client retries the submit, so a network blip after solving
+  doesn't lose the solve. (Only blips of a few seconds: a late submit
+  counts as extra inspection, see § 4.)
+- A match is only offered to other players **after its creator presses
+  Start**. If the creator doesn't start within 10 min, the match is
+  **cancelled** (they never saw the scramble).
+- **A creator's DNF stays in the pool.** If the creator started and then
+  abandoned or timed out, the match is still claimable. The claimer can't
+  tell, solves normally, and sees the result afterwards (their solve beats
+  the DNF). Abandoning costs rating, so quitting a bad scramble isn't free.
+- If a claimer doesn't press Start within 10 min, the claim is released and
+  the match goes back to the pool.
+- Flow for a player: Start → 15s inspection (can be ended early by first move)
+  → solve → results.
+- After submitting, the player sees one of:
+  - "Opponent is still solving / hasn't played yet" → **Play another** button.
+    They can queue immediately; pending matches resolve in the background.
+  - "Opponent finished: X.XX" plus the result and rating change.
+- Pending results appear in a **Recent matches** list and as a toast when
+  they resolve while the player is on the site.
+- Format: **single solve**.
+- Win: lower time. **DNF loses** to any completed solve. Both DNF = draw.
+  Times within 0.01s = draw.
+- Rating: Glicko-2, displayed as an integer "Rating". New players are
+  "Provisional" until RD < 110 (roughly 10–15 matches).
+- A player can never be matched against themselves, against the same
+  opponent twice in a row, or against a scramble they have already seen.
+- If an open match is not claimed within 24h, it resolves as a **bye**
+  (no rating change, counts as a completed solo solve). Exception: if the
+  creator DNF'd, they still take a loss, scored against a same-rated
+  provisional opponent, so abandoning is never free.
+
+### 2.3 Live Private Match
+- Any signed-in player creates a room and gets a link
+  `/r/{code}` (6 characters from a 31-character alphabet with no 0/O/1/I/L).
+- Guest accounts (anonymous auth) can join rooms but can't create rooms or
+  play ranked.
+- Guests can join with an account or as a guest (anonymous Supabase auth).
+- Lobby shows both players and a **Ready** toggle. Host picks the format:
+  **Single**, **Best of 3** (first to 2 round wins; max 3 rounds), **Ao5**
+  (default Single). New players can join only while the room is in the lobby.
+- When both are ready: 3-2-1 countdown → scramble revealed to both at the same
+  instant → 15s inspection → solve.
+- **Inspection is synchronized; solves are not.** Both players' 15s
+  inspection starts at the same server-synced instant (`starts_at`). Each
+  player's timer starts independently on their own first move, so one may
+  begin at 2s and the other at 12s. The winner is decided by solve time
+  (first move → solved), never by wall-clock finish order.
+- **During the race, each player sees only their own cube.** The opponent
+  panel shows only `Solving…` or `Finished` (no time, no moves).
+- When both are done: results screen with both times, winner, and a
+  **side-by-side replay** of both solves (from move logs) playable at 0.5x/1x/2x.
+- **Rematch** button (same players, new scramble, same format).
+- **Unrated.** Never touches rating.
+- Disconnect: 30s grace to reconnect, then that solve is DNF.
+- Room expires after 2h idle. Max 2 players at launch; data model allows more.
+
+## 3. Solving rules (all modes)
+
+- Inspection: 15s WCA-style. Timer starts on the first move. Moves before
+  inspection ends are allowed (they just end inspection early). If inspection
+  exceeds 15s with no move, the solve is **DNF** (strict; no +2 at launch).
+- Timer stops automatically when the cube reaches the solved state (any
+  orientation). No manual stop.
+- Solve time = timestamp of last move − timestamp of first move.
+- Move count metric: QTM (quarter turns; a double turn counts 2, a slice
+  counts 2; see `docs/CUBE_ENGINE.md` § 2). TPS = QTM /
+  time. Display HTM too in stats if cheap.
+- Keymap: cstimer default (see `docs/CUBE_ENGINE.md`). Rebindable in settings
+  (stored per user). Defaults must match cstimer exactly.
+- Every move is logged with a high-resolution timestamp (`event.timeStamp`,
+  the same clock as `performance.now()`, as ms since the first move). The move log is the record of the solve.
+
+## 4. Anti-cheat
+
+The async format makes cheating easy if unchecked. Minimum at launch:
+
+1. **Server replay verification**: server applies the submitted move log to
+   the scramble; if the result isn't solved, reject.
+2. **Server-computed time** from log timestamps; client-reported time is
+   ignored.
+3. **Flags** (stored, not auto-banning at launch):
+   - QTM < 30 on a random-state scramble (computer solver).
+   - Peak sustained TPS > 15 over any 2s window.
+   - Timestamp variance too low (macro): std-dev of inter-move intervals
+     < 8ms over ≥20 moves.
+   - Reveal-to-first-move gap > 15s (inspection violation) → DNF. Measured
+     by the server, not the client: `(submitted_at − started_at) − log
+     duration` must be ≤ 15s + 5s slack, enforced in `solve_submit`.
+   - Submission wall-clock duration mismatch: `submitted_at − started_at`
+     must be ≥ log duration.
+4. Flagged solves still count but are visible in an admin view. Ban tooling
+   later.
+5. Scrambles are random-state (not random-move), generated server-side.
+
+## 5. Accounts & profiles
+
+- Supabase Auth: email magic link + Google. Anonymous auth for live-match
+  guests (upgradeable to a full account).
+- Username: 3–20 chars, unique, case-insensitive.
+- Profile page: rating, RD (shown as "±"), record (W/L/D), best single, avg
+  TPS, last 20 matches, rating graph.
+- Leaderboards, non-provisional players only:
+  - "Non-provisional" uses RD *grown for inactivity* (`effective_rd`), so a
+    player who stops playing drops off after a few months.
+  - **All-time:** top 100 by rating (`leaderboard_all_time` view).
+  - **Weekly:** top 100 by rating *gained* in the last 7 days, minimum 5
+    ranked matches (`leaderboard_weekly` view).
+
+## 6. Pages
+
+| Route | Purpose |
+|---|---|
+| `/` | Landing + quick Solo demo cube |
+| `/solo` | Solo mode |
+| `/ranked` | Queue button, pending matches, recent results |
+| `/ranked/m/[id]` | A single match: start → solve → result → replay |
+| `/r/[code]` | Live room: lobby → race → results |
+| `/u/[username]` | Profile |
+| `/leaderboard` | Leaderboard |
+| `/settings` | Keymap, cube colors, animation speed |
+| `/admin` | Flagged solves (role-gated) |
+
+## 7. Non-goals for v1
+
+- Mobile touch solving (desktop keyboard only; mobile shows profile/results).
+- Other puzzles, OH/BLD, Ao5 ranked, tournaments, friends list, chat.
+- Spectating.
+
+## 8. Open questions (decide before Phase 5)
+
+- Show opponent's finish *time* mid-race in live mode, or only "Finished"?
+  Current decision: **only "Finished"**.
+- Rating decay for inactive players? Default: no decay, RD grows over time
+  per Glicko-2 (c constant), which has a similar effect.

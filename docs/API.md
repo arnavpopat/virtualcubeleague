@@ -1,0 +1,137 @@
+# API — route handlers, RPCs, realtime events
+
+Two kinds of server entry points:
+
+- **RPC** (`supabase.rpc(...)` from the client): atomic DB operations that
+  need no engine code. Defined in `supabase/schema.sql`.
+- **Route handlers** (`src/app/api/**/route.ts`): anything that needs the
+  cube engine (verification) or the service role (broadcasting). They use
+  `createAdminClient()` (service role) after authenticating the caller from
+  the cookie session with `createServerClient()`.
+
+All route handlers: JSON in/out, `401` if no session, `400` on validation
+(zod), `409` on state conflicts, `422` on failed verification.
+
+## RPCs (client-callable)
+
+| RPC | Args | Returns | Notes |
+|---|---|---|---|
+| `ranked_enqueue` | `p_puzzle` | match id | Idempotent: returns in-flight match if one exists |
+| `match_start` | `p_match` | `{participant_id, scramble, started_at}` (one row) | Creates participant (commitment). Call only when the user clicks Start. A second call raises `already started` |
+| `room_create` | `p_format` | room code | |
+| `room_join` | `p_code` | room id | Works for anonymous users |
+| `room_ready` | `p_code, p_ready` | `all_ready: boolean` | If true, client calls `POST /api/room/start` |
+| `room_round_scramble` | `p_round` | scramble string | Participants only. Raises `too early` before `starts_at`; call at `starts_at` (server-time corrected) and retry every 50ms |
+
+Client reads (RLS + column grants): `my_matches` view (includes
+`my_participant_id`, `my_started_at`, `my_finished_at`), `participants`
+(own), `solves` (own + resolved opponents; no `flags`), `profiles`,
+`rating_history`, `leaderboard_all_time`, `leaderboard_weekly`, `rooms`,
+`room_players`, `room_rounds` (no `scramble`).
+
+Clients may `update` only `profiles.username`, `profiles.keymap`, and
+`profiles.settings` on their own row.
+
+## Route handlers
+
+### `POST /api/solve/submit`
+```ts
+body: {
+  participant_id: string;   // ranked: from match_start. live: own participants row for round_id
+  moves: { m: string; t: number }[];
+  inspection_ms: number;
+}
+```
+1. Auth; load participant via admin client; assert `user_id === me`,
+   `finished_at === null`.
+2. Load scramble (from match or room_round).
+3. `verify(scramble, moves)` → if `!ok` → `422 { reason }`.
+4. Wall-clock sanity: `now - started_at` must be ≥ `time_ms`, else flag
+   `CLOCK_MISMATCH` and treat as DNF.
+5. Inspection is enforced by `solve_submit`, never taken from the client:
+   if `(now − started_at) − time_ms > 15000 + 5000` the solve becomes DNF
+   with flag `INSPECTION`. The 5s covers network latency and cold starts.
+   The client's `inspection_ms` is stored for display only.
+6. `rpc solve_submit(...)` with computed values.
+7. For a room round: broadcast `player_finished`; if round resolved,
+   broadcast `round_result` (both logs) and, if the format is complete,
+   `match_result`.
+8. Client side: before the first request, store `{participant_id, moves,
+   inspection_ms}` in `localStorage`; retry with backoff until a 2xx or a
+   `409 already submitted`, then delete it. Check for leftovers on page load.
+   This only rescues short blips: a submit that arrives more than ~5s after
+   the solve ended counts as extra inspection and becomes DNF (step 5).
+9. Response:
+```ts
+{
+  solve: { time_ms, qtm, tps, dnf },
+  match?: { status, opponent_finished: boolean, result?: 'win'|'loss'|'draw',
+            opponent_time_ms?: number, rating_before?, rating_after? }
+}
+```
+
+### `POST /api/solo/submit`
+Same verification, then `rpc solo_submit(user_id, scramble, ...)` (service
+role only). Only when signed in; anonymous solo solves stay client-side.
+
+### `POST /api/room/start`  `{ code }`
+Asserts caller is a room member → `rpc room_start_round` → broadcast
+`round_start { round_id, round_no, starts_at }` to `room:{code}`.
+Returns `{ round_id, round_no, starts_at }`. The scramble is never sent
+here: at `starts_at` each client fetches it with `rpc room_round_scramble`,
+so nobody can read it during the 3s countdown.
+
+### `POST /api/room/forfeit`  `{ code, round_no, user_id }`
+Caller reports the *other* player disconnected. Server checks Presence via
+the Realtime REST API; if that user is absent and `now - starts_at > 30s`
+and they have no solve, mark DNF via `solve_submit`, then resolve/broadcast.
+
+### `POST /api/room/rematch`  `{ code }`
+Creates a new room with the same players and format, broadcasts
+`rematch { new_code }`.
+
+### `GET /api/time`
+Returns `{ now: number }` (server ms). Client calls it on room join to
+compute `serverTimeOffset` (use the midpoint of request/response).
+
+### `POST /api/admin/scrambles/refill`
+Alternative to pg_cron for local dev: generates N scrambles with cubing.js
+in Node and inserts them. Admin-only.
+
+### `/admin` data
+Flagged solves are read with the service-role client in a server component;
+`solves.flags` is not readable with a user session.
+
+## Realtime channel `room:{code}`
+
+Config: `{ private: true, broadcast: { self: false, ack: true }, presence: { key: user_id } }`.
+
+**The channel is private.** Policies on `realtime.messages` (in
+`supabase/schema.sql`) let only room members receive broadcasts and presence,
+and let members insert only presence. There is no broadcast insert policy, so
+clients can't send `round_start`, `round_result`, etc. The server sends with
+the service role (bypasses RLS) and must target the private channel
+(`private: true` in the REST broadcast message). Turn off **Allow public
+access** in the project's Realtime settings; otherwise a client could open a
+public channel with the same name.
+
+Presence state: `{ user_id, username, ready, connected_at }`.
+
+Broadcast events (server → clients unless noted):
+
+| Event | Payload |
+|---|---|
+| `round_start` | `{ round_id, round_no, starts_at }` — **no scramble**; fetch it at `starts_at` |
+| `player_finished` | `{ round_no, user_id }` — **no time** |
+| `round_result` | `{ round_no, results: [{ user_id, time_ms, dnf, qtm, moves }], winner }` |
+| `match_result` | `{ rounds: number, score: Record<user_id, number>, winner }` |
+| `rematch` | `{ new_code }` |
+
+Clients never send broadcasts (enforced by the policies above). Ready state
+goes through RPC + Presence.
+
+## Edge Function `scramble` (Deno)
+
+`POST { count }` with service role bearer → generates `count` random-state
+3x3 scrambles via `cubing/scramble` and inserts into `scrambles`. Keep
+`cubing` out of the Next.js client bundle.
