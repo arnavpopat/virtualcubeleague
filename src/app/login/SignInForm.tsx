@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { goAfterSignIn } from "@/lib/afterSignIn";
+import { confirmEmailRedirect, resetPasswordRedirect } from "@/lib/emailLinks";
 import { createClient } from "@/lib/supabase/client";
 import { useHydrated } from "@/lib/useHydrated";
 
@@ -42,7 +43,7 @@ export function SignInForm({ next }: { next: string }) {
   const resend = async () => {
     await createClient().auth.resend({
       type: "signup", email: email.trim(),
-      options: { emailRedirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(next)}` },
+      options: { emailRedirectTo: confirmEmailRedirect(next) },
     });
     setNotice("Sent a new confirmation link.");
   };
@@ -52,7 +53,7 @@ export function SignInForm({ next }: { next: string }) {
     setBusy(true);
     setError(null);
     const { error: err } = await createClient().auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${location.origin}/auth/callback?next=/reset-password`,
+      redirectTo: resetPasswordRedirect(),
     });
     setBusy(false);
     if (err?.status === 429) setError("Too many emails sent. Wait a minute and try again.");

@@ -5,7 +5,7 @@ import { ResetPasswordForm } from "./ResetPasswordForm";
 
 export const metadata: Metadata = { title: "New password · VirtualCubeLeague" };
 
-// Reached from the emailed reset link (via /auth/callback or /auth/confirm, which sign the user in).
+// Reached from the emailed reset link via /auth/confirm (token hash), which signs the user in.
 export default async function ResetPasswordPage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();

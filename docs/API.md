@@ -92,8 +92,13 @@ Anonymous solo solves (random-move scrambles) stay in the browser.
 `signUp` (username in `options.data`), and offers Google (`signInWithOAuth`,
 shown only when the provider is enabled per `/auth/v1/settings`). RPC
 `username_available(p_username)` (anon OK) backs the live username check.
-- `GET /auth/callback?code=…&next=…`: PKCE landing for Google, email
-  confirmation and password-reset links.
+- `GET /auth/callback?code=…&next=…`: PKCE landing for Google sign-in.
+- Emailed links (sign-up confirmation, password reset) go to `/auth/confirm`
+  with a token hash, so they work on any device. They depend on the Supabase
+  email templates (Authentication → Emails), whose link must be:
+  - Confirm signup: `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email`
+  - Reset password: `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=recovery`
+  (`RedirectTo` is `<origin>/auth/confirm?next=…`, set in `src/lib/emailLinks.ts`.)
 - `GET /auth/confirm?token_hash=…&type=magiclink&next=…`: token-hash sign-in
   (works across devices; e2e tests use it with admin-generated links).
 - `POST /auth/signout`.

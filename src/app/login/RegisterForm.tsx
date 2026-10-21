@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { goAfterSignIn } from "@/lib/afterSignIn";
+import { confirmEmailRedirect } from "@/lib/emailLinks";
 import { MIN_PASSWORD, passwordProblem } from "@/lib/password";
 import { createClient } from "@/lib/supabase/client";
 import { USERNAME_HINT, USERNAME_RE } from "@/lib/username";
@@ -60,7 +61,7 @@ export function RegisterForm({ next, confirmEmail }: { next: string; confirmEmai
       password,
       options: {
         data: { username },
-        emailRedirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
+        emailRedirectTo: confirmEmailRedirect(next),
       },
     });
     if (err) {
@@ -82,13 +83,13 @@ export function RegisterForm({ next, confirmEmail }: { next: string; confirmEmai
     return (
       <div className="flex flex-col gap-3 rounded border border-neutral-500/30 px-4 py-3 text-sm" data-testid="register-sent">
         <p>
-          Almost done. We sent a confirmation link to <strong>{sentTo}</strong>. Open it in this browser, then you&apos;re in.
+          Almost done. We sent a confirmation link to <strong>{sentTo}</strong>. Open it on any device and you&apos;re in.
         </p>
         <button
           className="self-start underline"
           onClick={() => createClient().auth.resend({
             type: "signup", email: sentTo,
-            options: { emailRedirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(next)}` },
+            options: { emailRedirectTo: confirmEmailRedirect(next) },
           })}
         >
           Resend the link

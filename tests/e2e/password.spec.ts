@@ -64,13 +64,34 @@ test("register form: live username check, validation, and what it sends", async 
   // Intercept the sign-up call: check the payload, answer like Supabase does when
   // email confirmation is on (no session), without sending an email.
   let sent: { email?: string; password?: string; data?: { username?: string } } = {};
+  let redirectTo = "";
   await page.route("**/auth/v1/signup**", async (route) => {
     sent = route.request().postDataJSON();
+    redirectTo = new URL(route.request().url()).searchParams.get("redirect_to") ?? "";
     await route.fulfill({ json: { id: "00000000-0000-0000-0000-000000000000", email: sent.email, identities: [{}] } });
   });
   await form.getByTestId("register").click();
   await expect(page.getByTestId("register-sent")).toContainText(`new-${run}@vcl-e2e.test`);
   expect(sent).toMatchObject({ email: `new-${run}@vcl-e2e.test`, password: PASSWORD, data: { username: wanted } });
+  // Confirmation links land on /auth/confirm (token hash), not the PKCE callback.
+  expect(new URL(redirectTo).pathname).toBe("/auth/confirm");
+});
+
+test("confirmation link works in a different browser than the one that registered", async ({ browser }) => {
+  // generateLink(signup) creates the unconfirmed account (username in metadata) and
+  // returns the same token the "Confirm signup" email carries, without sending it.
+  const email = `e2e-pw-${run}-xdev@vcl-e2e.test`;
+  const username = `pwxdev_${run}`.slice(0, 20);
+  const { data: link, error } = await admin.auth.admin.generateLink({
+    type: "signup", email, password: PASSWORD, options: { data: { username } },
+  });
+  if (error) throw error;
+  created.push(link.user.id);
+  // A fresh context = another device: no cookies from the registering browser.
+  const page = await (await browser.newContext()).newPage();
+  await page.goto(`/auth/confirm?next=%2Franked&token_hash=${link.properties.hashed_token}&type=email`);
+  await page.waitForURL("**/ranked");
+  await expect(page.getByTestId("me")).toHaveText(username);
 });
 
 test("sign in with email + password; username from registration is already set", async ({ page }) => {
