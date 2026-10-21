@@ -207,7 +207,7 @@ tampering (negative, non-monotonic) fails; solver-length solutions flag.
   There is no queue (see § 9).
 - `setState(state)`: hard-set (used for scramble reveal and replay seek).
 - Animation duration: default 120ms, user setting 0–300ms (0 = instant).
-- cstimer-style look: no cubie bodies, just 54 floating stickers (0.86 wide,
+- cstimer-style look: no cubie bodies, just 54 floating stickers (0.9 wide,
   dark outline, double-sided) with gaps, so the far faces show through.
   Camera straight in front of F, raised 45° (exactly between F and U), close
   enough (FOV 34°) that the L/R sides peek out; cube centered.
