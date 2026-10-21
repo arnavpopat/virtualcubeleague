@@ -89,6 +89,19 @@ test("two players: same scramble, faster solve wins, ratings move by Glicko-2", 
   await expect(b.page.getByTestId("rating-change")).toContainText(`${TEST_RATING} →`);
   await expect(a.page.getByTestId("outcome")).toHaveText("You won", { timeout: 15_000 }); // A's page polls
 
+  // Replay: opens on the final position with both official times, then plays through.
+  const replay = b.page.getByTestId("replay");
+  await expect(replay).toHaveAttribute("data-state", "ended");
+  if (process.env.SHOT_RESULT) {
+    await b.page.setViewportSize({ width: 1100, height: 1000 });
+    await b.page.screenshot({ path: process.env.SHOT_RESULT, fullPage: true });
+  }
+  await expect(b.page.getByTestId("replay-time-0")).toHaveText((await b.page.getByTestId("my-time").textContent())!);
+  await expect(b.page.getByTestId("replay-time-1")).toHaveText((await b.page.getByTestId("their-time").textContent())!);
+  await b.page.getByTestId("replay-play").click();
+  await expect(replay).toHaveAttribute("data-state", "playing");
+  await expect(replay).toHaveAttribute("data-state", "ended", { timeout: 15_000 });
+
   // Ratings in the DB match the TypeScript reference implementation.
   const { data: rows } = await admin.from("profiles").select("id, rating, rd, wins, losses").in("id", [a.id, b.id]);
   const pa = rows!.find((r) => r.id === a.id)!;

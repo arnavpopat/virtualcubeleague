@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import { RatingChart, type RatingPoint } from "@/components/RatingChart";
 import { formatTime } from "@/lib/format";
 import { effectiveRd, isProvisional } from "@/lib/rating";
 import { createClient } from "@/lib/supabase/server";
@@ -29,7 +30,7 @@ export default async function ProfilePage({ params }: { params: Params }) {
   const { data: { user } } = await supabase.auth.getUser();
   const isMe = user?.id === profile.id;
 
-  const [{ data: history }, { data: solos }] = await Promise.all([
+  const [{ data: history }, { data: solos }, { data: series }] = await Promise.all([
     supabase
       .from("rating_history")
       .select("id, outcome, rating_before, rating_after, created_at")
@@ -46,7 +47,20 @@ export default async function ProfilePage({ params }: { params: Params }) {
           .order("created_at", { ascending: false })
           .limit(50)
       : Promise.resolve({ data: null }),
+    supabase
+      .from("rating_history")
+      .select("outcome, rating_before, rating_after, created_at")
+      .eq("user_id", profile.id)
+      .order("created_at", { ascending: true })
+      .limit(500),
   ]);
+
+  const points: RatingPoint[] = series?.length
+    ? [
+        { rating: series[0].rating_before, at: profile.created_at, outcome: null },
+        ...series.map((h) => ({ rating: h.rating_after, at: h.created_at, outcome: h.outcome })),
+      ]
+    : [];
 
   const provisional = isProvisional(profile.rd, profile.rating_updated_at);
   const rd = Math.round(effectiveRd(profile.rd, profile.rating_updated_at));
@@ -63,6 +77,10 @@ export default async function ProfilePage({ params }: { params: Params }) {
         <Stat label="Record" value={`${profile.wins}–${profile.losses}–${profile.draws}`} note="W–L–D" />
         <Stat label="Best single" value={profile.best_single_ms != null ? formatTime(profile.best_single_ms) : "–"} note="ranked & live" />
         <Stat label="Matches" value={String(profile.wins + profile.losses + profile.draws)} />
+      </section>
+
+      <section>
+        <RatingChart points={points} />
       </section>
 
       <section className="flex flex-col gap-3">

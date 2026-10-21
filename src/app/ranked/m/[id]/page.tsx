@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import type { LogEntry } from "@/engine";
 import { loadMatch } from "@/lib/ranked/data";
 import { createClient } from "@/lib/supabase/server";
 import { MatchClient, type SolveView } from "./MatchClient";
@@ -19,10 +20,12 @@ export default async function MatchPage({ params }: { params: Promise<{ id: stri
 
   // RLS: own solve always; the opponent's only once the match is resolved.
   const { data: solves } = await supabase
-    .from("solves").select("user_id, dnf, time_ms, qtm, tps").eq("match_id", id);
+    .from("solves").select("user_id, dnf, time_ms, qtm, tps, scramble, moves").eq("match_id", id);
   const view = (uid: string | undefined): SolveView | null => {
     const s = solves?.find((x) => x.user_id === uid);
-    return s ? { dnf: s.dnf, time_ms: s.time_ms, qtm: s.qtm, tps: s.tps } : null;
+    return s
+      ? { dnf: s.dnf, time_ms: s.time_ms, qtm: s.qtm, tps: s.tps, scramble: s.scramble, moves: (s.moves ?? []) as unknown as LogEntry[] }
+      : null;
   };
 
   return (

@@ -33,6 +33,7 @@ export default function RootLayout({
             <Link href="/" className="font-semibold">VirtualCubeLeague</Link>
             <Link href="/ranked">Ranked</Link>
             <Link href="/solo">Solo</Link>
+            <Link href="/leaderboard">Leaderboard</Link>
             <Link href="/settings">Settings</Link>
             <UserMenu />
           </nav>

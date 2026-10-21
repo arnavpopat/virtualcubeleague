@@ -1,9 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SolveSurface, type SolveSurfaceHandle } from "@/components/SolveSurface";
 import { RatingDelta } from "@/components/RatingDelta";
+import { Replay, type ReplayPlayer } from "@/components/Replay";
+import type { LogEntry } from "@/engine";
 import { formatTime } from "@/lib/format";
 import type { MatchRow } from "@/lib/ranked/data";
 import { enqueueRanked } from "@/lib/ranked/enqueue";
@@ -18,6 +20,8 @@ export interface SolveView {
   time_ms: number | null;
   qtm: number;
   tps: number | null;
+  scramble?: string;
+  moves?: LogEntry[];
 }
 
 interface Props {
@@ -116,7 +120,14 @@ export function MatchClient({ userId, match, mine, theirs }: Props) {
   // Once this page has started a solve, the cube (with its final time) stays up
   // through submitting and the result. Revisiting a finished match shows no cube.
   const solvedHere = stage === "solving" || stage === "submitting" || stage === "submitted";
-  const showCube = solvedHere || (open && !finished && !abandoned);
+  const resolved = match.status === "resolved";
+  // Once resolved, the live cube hands over to the replay (which opens on the final position).
+  const showCube = !resolved && (solvedHere || (open && !finished && !abandoned));
+  const replayScramble = mine?.scramble ?? theirs?.scramble;
+  const replayPlayers = useMemo<ReplayPlayer[]>(() => [
+    { label: "you", moves: mine?.moves ?? [], dnf: mine?.dnf ?? true },
+    { label: match.opponent?.username ?? "opponent", moves: theirs?.moves ?? [], dnf: theirs?.dnf ?? true },
+  ], [mine, theirs, match.opponent?.username]);
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col items-center gap-6 px-4 py-8" data-testid="match" data-status={match.status}>
@@ -190,7 +201,7 @@ export function MatchClient({ userId, match, mine, theirs }: Props) {
               {Math.round(match.delta.before)} → {Math.round(match.delta.after)} (<RatingDelta before={match.delta.before} after={match.delta.after} />)
             </p>
           )}
-          <p className="text-xs text-neutral-500">Side-by-side replays arrive in a later update.</p>
+          {replayScramble && <Replay scramble={replayScramble} players={replayPlayers} settings={settings} />}
           <button onClick={playAnother} className="rounded border border-neutral-500/40 px-4 py-2" data-testid="play-another">Play another</button>
         </div>
       )}

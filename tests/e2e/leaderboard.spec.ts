@@ -1,0 +1,61 @@
+// Phase 5: leaderboards and the profile rating graph. A throwaway user is given a
+// settled rating and five matches of history this week (rating 5000, far above
+// real players, so it ranks first), then everything is deleted.
+import { expect, test } from "@playwright/test";
+import { createClient } from "@supabase/supabase-js";
+
+test.describe.configure({ mode: "serial" }); // one worker → one shared test user
+
+const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+  auth: { persistSession: false, autoRefreshToken: false },
+});
+const username = `e2elb_${Date.now().toString(36)}`.slice(0, 20);
+let userId = "";
+
+test.beforeAll(async () => {
+  const { data, error } = await admin.auth.admin.createUser({ email: `${username}@vcl-e2e.test`, email_confirm: true });
+  if (error) throw error;
+  userId = data.user.id;
+  await admin.from("profiles").update({
+    username, rating: 5000, rd: 60, rating_updated_at: new Date().toISOString(), wins: 4, losses: 1, best_single_ms: 9876,
+  }).eq("id", userId);
+  // Five matches this week: 4900 → 5000 overall.
+  const steps = [4900, 4930, 4950, 4940, 4975, 5000];
+  const { error: he } = await admin.from("rating_history").insert(
+    steps.slice(1).map((after, i) => ({
+      user_id: userId, outcome: after > steps[i] ? "win" : "loss",
+      rating_before: steps[i], rating_after: after, rd_after: 60,
+    })),
+  );
+  if (he) throw he;
+});
+
+test.afterAll(async () => {
+  if (!userId) return;
+  await admin.from("rating_history").delete().eq("user_id", userId);
+  await admin.auth.admin.deleteUser(userId);
+});
+
+test("all-time and weekly leaderboards list a settled player", async ({ page }) => {
+  await page.goto("/leaderboard");
+  const all = page.getByTestId("leaderboard-all");
+  await expect(all.locator("tbody tr").first()).toContainText(username);
+  await expect(all.locator("tbody tr").first()).toContainText("9.88");
+
+  await page.getByRole("link", { name: "This week" }).click();
+  const weekly = page.getByTestId("leaderboard-weekly");
+  const row = weekly.locator("tbody tr", { hasText: username });
+  await expect(row).toContainText("+100");
+  await expect(row).toContainText("5");
+});
+
+test("profile shows the rating graph with a hover readout and a table", async ({ page }) => {
+  await page.goto(`/u/${username}`);
+  const chart = page.getByTestId("rating-chart");
+  await expect(chart).toBeVisible();
+  const box = (await chart.locator("svg").boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
+  await expect(page.getByTestId("rating-tooltip")).toContainText("match");
+  await chart.getByText("Show as table").click();
+  await expect(chart.locator("table tbody tr")).toHaveCount(6); // start + 5 matches
+});

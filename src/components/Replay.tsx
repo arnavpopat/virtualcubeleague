@@ -1,0 +1,154 @@
+"use client";
+
+// Side-by-side replay of move logs on the same scramble (docs/ARCHITECTURE.md § 7):
+// two CubeRenderers driven by one clock, with play/pause, 0.5x/1x/2x and a scrubber.
+// Opens on the final position; Play from the end restarts from the scramble.
+import { useCallback, useEffect, useRef, useState } from "react";
+import { type CubeState, type LogEntry, applyScramble } from "@/engine";
+import { formatTime } from "@/lib/format";
+import { countAt, duration, stateAfter } from "@/lib/replay/timeline";
+import type { Settings } from "@/lib/settings";
+import { CubeRenderer } from "@/renderer/CubeRenderer";
+
+export interface ReplayPlayer {
+  label: string;
+  moves: LogEntry[];
+  dnf: boolean;
+}
+
+const LEAD_IN_MS = 400; // show the scrambled cube briefly before the first turn
+const RATES = [0.5, 1, 2] as const;
+
+export function Replay({ scramble, players, settings }: { scramble: string; players: ReplayPlayer[]; settings: Settings }) {
+  const canvases = useRef<(HTMLCanvasElement | null)[]>([]);
+  const renderers = useRef<CubeRenderer[]>([]);
+  const applied = useRef<number[]>([]);
+  const start = useRef<CubeState | null>(null);
+  const clock = useRef({ t: 0, playing: false, rate: 1, last: 0, raf: 0 });
+  const end = duration(players.map((p) => p.moves));
+
+  const [t, setT] = useState(end);
+  const [playing, setPlaying] = useState(false);
+  const [rate, setRate] = useState<number>(1);
+
+  const seek = useCallback((time: number) => {
+    clock.current.t = time;
+    players.forEach((p, i) => {
+      const n = countAt(p.moves, time);
+      renderers.current[i]?.setState(stateAfter(start.current!, p.moves, n));
+      applied.current[i] = n;
+    });
+    setT(time);
+  }, [players]);
+
+  useEffect(() => {
+    start.current = applyScramble(scramble);
+    renderers.current = players.map((p, i) => {
+      const n = p.moves.length;
+      applied.current[i] = n;
+      return new CubeRenderer(canvases.current[i]!, stateAfter(start.current!, p.moves, n), {
+        animationMs: settings.animationMs,
+        colors: settings.colors,
+      });
+    });
+    clock.current.t = end;
+    const c = clock.current;
+    return () => {
+      cancelAnimationFrame(c.raf);
+      renderers.current.forEach((r) => r.dispose());
+      renderers.current = [];
+    };
+    // Renderers are built once per replay; settings changes apply below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scramble, players]);
+
+  useEffect(() => {
+    renderers.current.forEach((r) => {
+      r.setAnimationMs(settings.animationMs);
+      r.setColors(settings.colors);
+    });
+  }, [settings]);
+
+  const tick = useCallback((now: number) => {
+    const c = clock.current;
+    if (!c.playing) return;
+    c.t = Math.min(end, c.t + (now - c.last) * c.rate);
+    c.last = now;
+    players.forEach((p, i) => {
+      const n = countAt(p.moves, c.t);
+      for (let k = applied.current[i]; k < n; k++) renderers.current[i]?.enqueue(p.moves[k].m);
+      applied.current[i] = n;
+    });
+    setT(c.t);
+    if (c.t >= end) {
+      c.playing = false;
+      setPlaying(false);
+      return;
+    }
+    c.raf = requestAnimationFrame(tick);
+  }, [end, players]);
+
+  const play = () => {
+    const c = clock.current;
+    if (c.t >= end) seek(-LEAD_IN_MS);
+    c.playing = true;
+    c.last = performance.now();
+    setPlaying(true);
+    c.raf = requestAnimationFrame(tick);
+  };
+
+  const pause = () => {
+    clock.current.playing = false;
+    cancelAnimationFrame(clock.current.raf);
+    setPlaying(false);
+  };
+
+  const changeRate = (r: number) => {
+    clock.current.rate = r;
+    setRate(r);
+  };
+
+  const state = playing ? "playing" : t >= end ? "ended" : "paused";
+  return (
+    <section className="flex w-full flex-col gap-4" data-testid="replay" data-state={state}>
+      <div className="grid grid-cols-2 gap-4">
+        {players.map((p, i) => {
+          // Whole ms, like the official time (verify() rounds), so the end readouts match it.
+          const last = p.moves.length ? Math.round(p.moves[p.moves.length - 1].t) : 0;
+          return (
+            <div key={i} className="flex flex-col items-center gap-2">
+              <span className="text-sm text-neutral-500">{p.label}</span>
+              <canvas ref={(el) => { canvases.current[i] = el; }} className="aspect-square w-full max-w-[320px]" aria-label={`${p.label}'s cube`} />
+              <span className="font-mono text-2xl tabular-nums" data-testid={`replay-time-${i}`}>
+                {p.dnf ? "DNF" : formatTime(Math.max(0, Math.min(Math.round(t), last)))}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      <div className="flex flex-wrap items-center justify-center gap-3 text-sm">
+        <button
+          onClick={playing ? pause : play} data-testid="replay-play"
+          className="w-20 rounded border border-neutral-500/40 px-3 py-1.5"
+        >
+          {playing ? "Pause" : t >= end ? "Replay" : "Play"}
+        </button>
+        <input
+          type="range" min={-LEAD_IN_MS} max={end} step={10} value={Math.round(t)} aria-label="Replay position"
+          onChange={(e) => { pause(); seek(Number(e.target.value)); }}
+          className="w-56"
+        />
+        <div className="flex gap-1" role="group" aria-label="Playback speed">
+          {RATES.map((r) => (
+            <button
+              key={r} onClick={() => changeRate(r)} aria-pressed={rate === r}
+              className={`rounded px-2 py-1 ${rate === r ? "bg-neutral-900 text-white dark:bg-white dark:text-black" : "border border-neutral-500/30"}`}
+            >
+              {r}×
+            </button>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}

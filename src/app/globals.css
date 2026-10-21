@@ -3,6 +3,10 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  /* Charts (validated with the dataviz palette validator against these surfaces). */
+  --series-1: #2a78d6;
+  --chart-grid: #e7e7e4;
+  --text-secondary: #52514e;
 }
 
 @theme inline {
@@ -17,6 +21,9 @@
     /* Soft charcoal rather than near-black (#0a0a0a felt too dark). */
     --background: #1f2228;
     --foreground: #e6e7ea;
+    --series-1: #3987e5;
+    --chart-grid: #33373e;
+    --text-secondary: #b6b8bd;
   }
 }
 

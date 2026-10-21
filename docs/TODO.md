@@ -19,9 +19,6 @@ Deferred work that isn't tied to a single phase. Remove items when done.
   POSTs `/api/admin/scrambles/refill` every 5 min while < 500 are unused.
   Until then, top up manually: `pnpm scrambles:refill`.
 
-## Later
-- [ ] Replays on resolved ranked matches (Phase 5: `Replay.tsx`).
-
 ## Housekeeping
 - [ ] Delete `cstimer example.png` from the project root once it's no longer
   needed as a visual reference (it is not committed).
