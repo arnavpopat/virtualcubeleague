@@ -4,6 +4,9 @@ import type { createClient } from "@/lib/supabase/server";
 
 type Server = Awaited<ReturnType<typeof createClient>>;
 
+/** Placeholder profile that finished matches of deleted accounts are credited to (delete_account()). */
+export const DELETED_PLAYER = "00000000-0000-0000-0000-000000000000";
+
 export interface MatchRow {
   id: string;
   status: "open" | "both_claimed" | "resolved" | "bye" | "cancelled";
@@ -51,7 +54,9 @@ async function attach(supabase: Server, userId: string, rows: Omit<MatchRow, "op
     const h = history?.find((x) => x.match_id === r.id);
     return {
       ...r,
-      opponent: oppId ? { id: oppId, username: profiles?.find((p) => p.id === oppId)?.username ?? null } : null,
+      opponent: oppId
+        ? { id: oppId, username: oppId === DELETED_PLAYER ? "deleted player" : (profiles?.find((p) => p.id === oppId)?.username ?? null) }
+        : null,
       delta: h ? { before: h.rating_before, after: h.rating_after } : null,
     };
   });

@@ -9,6 +9,9 @@ import { MAX_BATCH, POOL_TARGET, refillPool } from "@/lib/scramble/pool";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
+// Generating a batch takes several seconds (more on a cold start).
+export const maxDuration = 60;
+
 const Body = z.object({
   count: z.number().int().min(1).max(MAX_BATCH).default(100),
   below: z.number().int().min(1).max(10_000).default(POOL_TARGET),

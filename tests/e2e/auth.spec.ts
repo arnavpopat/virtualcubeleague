@@ -37,7 +37,8 @@ test("sign in, claim a username, save a solo solve, see it on the profile", asyn
   await expect(page).toHaveURL(/\/onboarding\?next=%2Fsolo$/);
   await page.getByPlaceholder("username").fill(username);
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page).toHaveURL(/\/solo$/);
+  // The server action's first run compiles on the dev server; allow for a cold start under load.
+  await expect(page).toHaveURL(/\/solo$/, { timeout: 30_000 });
   await expect(page.getByTestId("me")).toHaveText(username);
 
   // Same name in different case is taken (unique on lower(username)).

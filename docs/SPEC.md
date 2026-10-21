@@ -139,7 +139,12 @@ The async format makes cheating easy if unchecked. Minimum at launch:
 - Supabase Auth: **email + password** (register: username, email ×2,
   password ×2; email confirmation required; "Forgot password?" reset) and
   **Continue with Google** (new Google accounts pick a username next).
-  Anonymous auth for live-match guests. The username chosen at registration
+  Anonymous auth for live-match guests; a guest can **upgrade in place** from
+  the Register form (same account id, so their history carries over; the
+  username is applied once the email is confirmed). **Delete account** in
+  Settings: finished ranked matches stay in opponents' histories credited to a
+  "deleted player" placeholder; everything else, including the login, is
+  deleted. The username chosen at registration
   travels in sign-up metadata and the new-user trigger saves it; if it was
   taken meanwhile, the account is created without one and `/onboarding` asks.
 - Username: 3–20 chars, unique, case-insensitive.

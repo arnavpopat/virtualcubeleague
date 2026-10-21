@@ -837,6 +837,7 @@ export type Database = {
       }
     }
     Functions: {
+      delete_account: { Args: { p_user: string }; Returns: undefined }
       effective_rd: {
         Args: { rd: number; updated_at: string }
         Returns: number

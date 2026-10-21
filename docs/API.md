@@ -105,6 +105,14 @@ shown only when the provider is enabled per `/auth/v1/settings`). RPC
   (works across devices; e2e tests use it with admin-generated links).
 - `POST /auth/signout`.
 - `/reset-password`: set a new password after a reset link (needs the session it created).
+- `POST /api/account/delete { confirm }`: `confirm` must equal the username (or
+  email if none). Calls `delete_account(p_user)` (service role): one transaction
+  that cancels unfinished matches, credits finished ranked matches / resolved
+  live rounds to the placeholder profile `00000000-…`, deletes the rest and the
+  `auth.users` row. Then signs the browser out.
+- Guest upgrade: `/login` with an anonymous session runs
+  `auth.updateUser({ email, password, data: { username } })` instead of
+  `signUp`; `claimPendingUsername` applies the username after confirmation.
 Both sign-in routes send users without a username to `/onboarding`. `next` is
 restricted to same-site paths (`src/lib/redirect.ts`).
 
