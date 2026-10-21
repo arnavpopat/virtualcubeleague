@@ -1,7 +1,7 @@
-// Where emailed links (sign-up confirmation, password reset) land. They go to
-// /auth/confirm with a token hash (verifyOtp), so they work in any browser or
-// device: unlike the default PKCE links, which only work in the browser that
-// asked for them. The Supabase email templates append the token:
+// Where emailed links (sign-up confirmation, password reset) land: /auth/confirm.
+// With Supabase's default templates the link carries a PKCE ?code= (same browser
+// only; elsewhere /auth/confirm says the email is confirmed). With custom SMTP the
+// templates can append a token hash instead, which works on any device:
 //   {{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email      (Confirm signup)
 //   {{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=recovery   (Reset password)
 // (docs/API.md § Auth routes). Google OAuth still uses /auth/callback.

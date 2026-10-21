@@ -93,9 +93,11 @@ Anonymous solo solves (random-move scrambles) stay in the browser.
 shown only when the provider is enabled per `/auth/v1/settings`). RPC
 `username_available(p_username)` (anon OK) backs the live username check.
 - `GET /auth/callback?code=…&next=…`: PKCE landing for Google sign-in.
-- Emailed links (sign-up confirmation, password reset) go to `/auth/confirm`
-  with a token hash, so they work on any device. They depend on the Supabase
-  email templates (Authentication → Emails), whose link must be:
+- Emailed links (sign-up confirmation, password reset) go to `/auth/confirm`.
+  With Supabase's default templates they carry a PKCE `?code=` (works in the
+  browser that asked; elsewhere the page says the email is confirmed and asks
+  to sign in). With custom SMTP, the templates (Authentication → Emails) should
+  carry a token hash instead so links work on any device:
   - Confirm signup: `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email`
   - Reset password: `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=recovery`
   (`RedirectTo` is `<origin>/auth/confirm?next=…`, set in `src/lib/emailLinks.ts`.)

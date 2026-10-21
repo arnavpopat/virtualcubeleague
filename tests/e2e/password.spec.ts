@@ -77,6 +77,15 @@ test("register form: live username check, validation, and what it sends", async 
   expect(new URL(redirectTo).pathname).toBe("/auth/confirm");
 });
 
+test("default-template link opened on another device: email confirmed, asked to sign in", async ({ page }) => {
+  // A PKCE code this browser can't exchange (it didn't start the flow).
+  await page.goto("/auth/confirm?next=%2Franked&code=not-from-this-browser");
+  await page.waitForURL(/\/login\?notice=confirmed/);
+  await expect(page.getByTestId("login-notice")).toHaveText("Your email is confirmed. Sign in to continue.");
+  await page.goto("/auth/confirm?next=%2Freset-password&code=not-from-this-browser");
+  await expect(page.getByTestId("login-notice")).toContainText("same browser");
+});
+
 test("confirmation link works in a different browser than the one that registered", async ({ browser }) => {
   // generateLink(signup) creates the unconfirmed account (username in metadata) and
   // returns the same token the "Confirm signup" email carries, without sending it.

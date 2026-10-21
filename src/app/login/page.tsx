@@ -9,8 +9,8 @@ import { SignInForm } from "./SignInForm";
 
 export const metadata: Metadata = { title: "Sign in · VirtualCubeLeague" };
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; error?: string }> }) {
-  const { next: rawNext, error } = await searchParams;
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; error?: string; notice?: string }> }) {
+  const { next: rawNext, error, notice } = await searchParams;
   const next = safeNext(rawNext, "/ranked");
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -22,6 +22,16 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       {error === "link" && (
         <p className="rounded border border-red-500/40 px-3 py-2 text-sm text-red-500">
           That link is invalid or expired. Try again.
+        </p>
+      )}
+      {notice === "confirmed" && (
+        <p className="rounded border border-green-600/40 px-3 py-2 text-sm" data-testid="login-notice">
+          Your email is confirmed. Sign in to continue.
+        </p>
+      )}
+      {notice === "reset-other-device" && (
+        <p className="rounded border border-neutral-500/40 px-3 py-2 text-sm" data-testid="login-notice">
+          Open the reset link in the same browser where you asked for it, or request a new one here.
         </p>
       )}
       {settings.google && (
