@@ -40,6 +40,9 @@ body: {
   participant_id: string;   // ranked: from match_start. live: own participants row for round_id
   moves: { m: string; t: number }[];
   inspection_ms: number;
+} | {
+  participant_id: string;
+  dnf: true;                // inspection ran out / gave up: record the DNF now, not at the deadline
 }
 ```
 1. Auth; load participant via admin client; assert `user_id === me`,
@@ -110,9 +113,11 @@ Creates a new room with the same players and format, broadcasts
 Returns `{ now: number }` (server ms). Client calls it on room join to
 compute `serverTimeOffset` (use the midpoint of request/response).
 
-### `POST /api/admin/scrambles/refill`
-Alternative to pg_cron for local dev: generates N scrambles with cubing.js
-in Node and inserts them. Admin-only.
+### `POST /api/admin/scrambles/refill`  `{ count?: 1–500, below?: number }`
+Tops up the ranked scramble pool with cubing.js random-state scrambles, only
+while fewer than `below` (default 500) are unused. Callers: an admin session
+(`profiles.is_admin`) or `Authorization: Bearer <service role key>` (cron).
+CLI equivalent: `pnpm scrambles:refill [target]`.
 
 ### `/admin` data
 Flagged solves are read with the service-role client in a server component;
@@ -146,8 +151,11 @@ Broadcast events (server → clients unless noted):
 Clients never send broadcasts (enforced by the policies above). Ready state
 goes through RPC + Presence.
 
-## Edge Function `scramble` (Deno)
+## Scramble generation
 
-`POST { count }` with service role bearer → generates `count` random-state
-3x3 scrambles via `cubing/scramble` and inserts into `scrambles`. Keep
-`cubing` out of the Next.js client bundle.
+Random-state 3x3 scrambles come from `cubing/scramble`, server-side only
+(`src/lib/scramble/generate.ts`; `serverExternalPackages` in next.config).
+The original plan was a Supabase Edge Function; it was replaced by the tested
+Next.js refill route above, triggered by `pg_cron` + `pg_net` in production
+(see `docs/TODO.md`). cubing.js starts a worker, which is unverified on the
+Edge runtime.

@@ -293,6 +293,47 @@ select (exists (select 1 from pg_publication_tables where pubname = 'supabase_re
                         and tablename in ('matches', 'solves', 'room_rounds', 'scrambles'))) as ok \gset
 \if :ok \echo PASS: only rating_history published to Postgres Changes \else \echo FAIL: realtime publication \endif
 
+-- ---- matchmaking rules ----
+\set D '''dddddddd-1111-0000-0000-000000000011'''
+\set E '''eeeeeeee-1111-0000-0000-000000000012'''
+reset role;
+insert into auth.users (id) values (:D), (:E);
+update scrambles set used = false;
+set role authenticated;
+-- D creates + starts, E claims + both finish -> resolved
+select set_config('request.jwt.claim.sub', :D, false);
+select ranked_enqueue() as md1 \gset
+select participant_id as pd1 from match_start(:'md1') \gset
+select set_config('request.jwt.claim.sub', :E, false);
+select ranked_enqueue() = :'md1' as ok \gset
+\if :ok \echo PASS: E claimed the started match of D \else \echo FAIL: E did not claim the match of D \endif
+select participant_id as pe1 from match_start(:'md1') \gset
+reset role; set role service_role;
+select solve_submit(:'pd1', false, 9000, 50, 40, 0, '[]', '{}') is not null as ok \gset
+select solve_submit(:'pe1', false, 9500, 50, 40, 0, '[]', '{}') is not null as ok \gset
+reset role; set role authenticated;
+-- No self-match: D's next open match is never handed back to D.
+select set_config('request.jwt.claim.sub', :D, false);
+select ranked_enqueue() as md2 \gset
+select participant_id as pd2 from match_start(:'md2') \gset
+reset role; set role service_role;
+select solve_submit(:'pd2', false, 9000, 50, 40, 0, '[]', '{}') is not null as ok \gset
+reset role; set role authenticated;
+select set_config('request.jwt.claim.sub', :D, false);
+select ranked_enqueue() as md3 \gset
+select (:'md3' <> :'md2') as ok \gset
+\if :ok \echo PASS: never matched against yourself \else \echo FAIL: self-match \endif
+-- No repeat opponent: E's last opponent was D, so E doesn't get D's open match.
+select set_config('request.jwt.claim.sub', :E, false);
+select ranked_enqueue() as me2 \gset
+select (:'me2' <> :'md2') as ok \gset
+\if :ok \echo PASS: no rematch against the last opponent \else \echo FAIL: matched the same opponent twice in a row \endif
+reset role;
+delete from matches where id in (:'md3', :'me2');
+delete from participants where match_id = :'md2';
+delete from solves where match_id = :'md2';
+delete from matches where id = :'md2';
+
 -- ---- function privileges ----
 set role authenticated; select set_config('request.jwt.claim.sub', :A, false);
 do $$ begin perform solve_submit(gen_random_uuid(), false, 1, 1, 1, 1, '[]', '{}'); raise exception 'FAIL: client can call solve_submit';

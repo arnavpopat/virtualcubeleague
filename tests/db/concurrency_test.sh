@@ -17,3 +17,25 @@ $P -c "select solve_submit('22222222-2222-2222-2222-222222222222', false, 11000,
 wait
 r=$($P -c "select status || ':' || (select count(*) from rating_history where match_id = m.id) from matches m where id = '11111111-1111-1111-1111-111111111111'")
 if [ "$r" = "resolved:2" ]; then echo "PASS: concurrent submits resolve exactly once"; else echo "FAIL: concurrent submits ($r)"; fi
+
+# Two players claim the same open match at once: exactly one gets it (FOR UPDATE SKIP LOCKED),
+# the other gets a new match instead of waiting or double-claiming.
+$P >/dev/null <<'SQL'
+insert into auth.users (id) values ('f0000000-0000-0000-0000-00000000000f'),('f1000000-0000-0000-0000-00000000001f'),('f2000000-0000-0000-0000-00000000002f');
+update scrambles set used = false;
+insert into matches (id, scramble, player_a, rating_a) values ('33333333-0000-0000-0000-000000000003','U R2','f0000000-0000-0000-0000-00000000000f',1500);
+insert into participants (match_id, user_id) values ('33333333-0000-0000-0000-000000000003','f0000000-0000-0000-0000-00000000000f');
+SQL
+claim() { $P -c "begin; set local role authenticated; select set_config('request.jwt.claim.sub', '$1', true); select 'MATCH:' || ranked_enqueue(); select pg_sleep($2); commit;" | sed -n 's/^MATCH://p'; }
+tmp=$(mktemp)
+claim f1000000-0000-0000-0000-00000000001f 2 > "$tmp" &
+sleep 0.5
+c2=$(claim f2000000-0000-0000-0000-00000000002f 0)
+wait
+c1=$(cat "$tmp"); rm -f "$tmp"
+target=33333333-0000-0000-0000-000000000003
+if [ "$c1" = "$target" ] && [ "$c2" != "$target" ] && [ -n "$c2" ]; then
+  echo "PASS: concurrent claims: one claims, the other gets a new match"
+else
+  echo "FAIL: concurrent claims (c1=$c1 c2=$c2)"
+fi

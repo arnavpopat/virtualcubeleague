@@ -9,8 +9,8 @@ export default defineConfig({
   fullyParallel: true,
   retries: process.env.CI ? 2 : 0,
   use: {
-    // 3100, not 3000: another local app may own 3000, and reuseExistingServer would test it instead.
-    baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3100",
+    // Own port and build dir (.next-e2e), so tests never reuse or break the dev server on 3100.
+    baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3200",
     trace: "on-first-retry",
   },
   projects: [
@@ -25,5 +25,10 @@ export default defineConfig({
   ],
   webServer: process.env.E2E_BASE_URL
     ? undefined
-    : { command: "pnpm exec next dev -p 3100", url: "http://localhost:3100", reuseExistingServer: true },
+    : {
+        command: "pnpm exec next dev -p 3200",
+        url: "http://localhost:3200",
+        env: { NEXT_DIST_DIR: ".next-e2e" },
+        reuseExistingServer: true,
+      },
 });

@@ -1,0 +1,116 @@
+// Phase 4 done-criteria: two browsers play a full async match and ratings move
+// correctly, including a DNF via timeout. Runs against the linked dev project
+// with throwaway users (admin-generated sign-in links) and deletes everything.
+import { type Browser, type Page, expect, test } from "@playwright/test";
+import { createClient } from "@supabase/supabase-js";
+import { updateOneGame } from "../../src/lib/glicko2";
+import { inverseOf, keysFor } from "./helpers";
+
+test.describe.configure({ mode: "serial" }); // players must find each other, not another test's match
+
+const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+  auth: { persistSession: false, autoRefreshToken: false },
+});
+const run = Date.now().toString(36);
+const users: string[] = [];
+
+async function player(browser: Browser, tag: string): Promise<{ page: Page; id: string }> {
+  const email = `e2e-${run}-${tag}@vcl-e2e.test`;
+  const { data: u, error } = await admin.auth.admin.createUser({ email, email_confirm: true });
+  if (error) throw error;
+  users.push(u.user.id);
+  await admin.from("profiles").update({ username: `e2e${tag}_${run}`.slice(0, 20) }).eq("id", u.user.id);
+  const { data: link, error: le } = await admin.auth.admin.generateLink({ type: "magiclink", email });
+  if (le) throw le;
+  const page = await (await browser.newContext()).newPage();
+  await page.goto(`/auth/confirm?token_hash=${link.properties.hashed_token}&type=magiclink&next=/ranked`);
+  await expect(page.getByTestId("play-ranked")).toBeVisible();
+  return { page, id: u.user.id };
+}
+
+/** Click Ranked → match page → Start. Returns the match id and scramble. */
+async function startMatch(page: Page) {
+  await page.getByTestId("play-ranked").click();
+  await page.waitForURL(/\/ranked\/m\//);
+  const matchId = page.url().split("/").pop()!;
+  await page.getByTestId("start").click();
+  await expect(page.getByTestId("phase")).toHaveAttribute("data-phase", "inspecting");
+  const scramble = (await page.getByTestId("scramble").textContent())!.trim();
+  return { matchId, scramble };
+}
+
+async function solve(page: Page, scramble: string, delayMs: number) {
+  for (const key of keysFor(inverseOf(scramble))) await page.keyboard.press(key, { delay: delayMs });
+}
+
+test.afterAll(async () => {
+  const { data: ms } = await admin.from("matches").select("id").or(users.map((u) => `player_a.eq.${u},player_b.eq.${u}`).join(","));
+  const ids = (ms ?? []).map((m) => m.id);
+  if (ids.length) {
+    await admin.from("rating_history").delete().in("match_id", ids);
+    await admin.from("solves").delete().in("match_id", ids);
+    await admin.from("matches").delete().in("id", ids); // cascades participants
+  }
+  for (const u of users) await admin.auth.admin.deleteUser(u);
+});
+
+test("two players: same scramble, faster solve wins, ratings move by Glicko-2", async ({ browser }) => {
+  test.setTimeout(90_000);
+  const a = await player(browser, "a");
+  const b = await player(browser, "b");
+
+  // A creates the match and solves first (fast).
+  const { matchId, scramble } = await startMatch(a.page);
+  await solve(a.page, scramble, 0);
+  await expect(a.page.getByTestId("waiting")).toContainText("Waiting for an opponent");
+
+  // B is matched into A's match, gets the same scramble, solves slower.
+  const bm = await startMatch(b.page);
+  expect(bm.matchId).toBe(matchId);
+  expect(bm.scramble).toBe(scramble);
+  await solve(b.page, scramble, 40);
+
+  await expect(b.page.getByTestId("outcome")).toHaveText("You lost");
+  await expect(b.page.getByTestId("rating-change")).toContainText("1500 →");
+  await expect(a.page.getByTestId("outcome")).toHaveText("You won", { timeout: 15_000 }); // A's page polls
+
+  // Ratings in the DB match the TypeScript reference implementation.
+  const { data: rows } = await admin.from("profiles").select("id, rating, rd, wins, losses").in("id", [a.id, b.id]);
+  const pa = rows!.find((r) => r.id === a.id)!;
+  const pb = rows!.find((r) => r.id === b.id)!;
+  const expA = updateOneGame({ r: 1500, rd: 350, sigma: 0.06 }, { r: 1500, rd: 350 }, 1);
+  const expB = updateOneGame({ r: 1500, rd: 350, sigma: 0.06 }, { r: 1500, rd: 350 }, 0);
+  expect(pa.rating).toBeCloseTo(expA.r, 3);
+  expect(pa.rd).toBeCloseTo(expA.rd, 3);
+  expect(pb.rating).toBeCloseTo(expB.r, 3);
+  expect([pa.wins, pa.losses, pb.wins, pb.losses]).toEqual([1, 0, 0, 1]);
+});
+
+test("abandoning after Start is a DNF at the deadline, and the solver wins", async ({ browser }) => {
+  test.setTimeout(90_000);
+  const c = await player(browser, "c");
+  const d = await player(browser, "d");
+
+  const { matchId, scramble } = await startMatch(c.page);
+  await solve(c.page, scramble, 0);
+  await expect(c.page.getByTestId("waiting")).toBeVisible();
+
+  // D claims, starts (sees the scramble), then leaves.
+  const dm = await startMatch(d.page);
+  expect(dm.matchId).toBe(matchId);
+  await d.page.reload();
+  await expect(d.page.getByTestId("abandoned")).toBeVisible();
+
+  // Fast-forward D's 10-minute deadline and run the cron job.
+  await admin.from("participants").update({ deadline_at: new Date(Date.now() - 1000).toISOString() })
+    .eq("match_id", matchId).eq("user_id", d.id);
+  const { error } = await admin.rpc("housekeeping");
+  expect(error).toBeNull();
+
+  await d.page.reload();
+  await expect(d.page.getByTestId("outcome")).toHaveText("You lost");
+  await expect(d.page.getByTestId("my-time")).toHaveText("DNF");
+  await expect(c.page.getByTestId("outcome")).toHaveText("You won", { timeout: 15_000 });
+  const { data: dnf } = await admin.from("solves").select("dnf, flags").eq("match_id", matchId).eq("user_id", d.id).single();
+  expect(dnf).toMatchObject({ dnf: true, flags: ["TIMEOUT"] });
+});

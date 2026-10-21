@@ -797,11 +797,12 @@ alter publication supabase_realtime add table rating_history;
 -- ===========================================================================
 select cron.schedule('vcl-housekeeping', '* * * * *', $$select public.housekeeping()$$);
 
--- Scramble pool refill: ping the Edge Function when the pool is low.
--- Replace <PROJECT_REF> and store the service key in Vault before enabling.
+-- Scramble pool refill: ping the app's refill route when the pool is low (it is
+-- also idempotent on its own). Replace <SITE> and store the service key in Vault
+-- before enabling (docs/TODO.md).
 -- select cron.schedule('vcl-scramble-refill', '*/5 * * * *', $$
 --   select net.http_post(
---     url := 'https://<PROJECT_REF>.supabase.co/functions/v1/scramble',
+--     url := 'https://<SITE>/api/admin/scrambles/refill',
 --     headers := jsonb_build_object('Authorization', 'Bearer ' ||
 --       (select decrypted_secret from vault.decrypted_secrets where name = 'service_role_key')),
 --     body := jsonb_build_object('count', 100))

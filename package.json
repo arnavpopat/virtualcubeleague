@@ -14,7 +14,9 @@
     "gen:types": "supabase gen types typescript --linked --schema public > src/lib/database.types.ts",
     "test:db": "bash tests/db/run.sh",
     "test:coverage": "VITEST_COVERAGE=1 vitest run --coverage",
-    "gen:fixtures": "node scripts/gen-engine-fixtures.mjs"
+    "gen:fixtures": "node scripts/gen-engine-fixtures.mjs",
+    "scrambles:refill": "node --env-file=.env.local scripts/refill-scrambles.mjs",
+    "build:check": "NEXT_DIST_DIR=.next-build next build"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

@@ -63,9 +63,10 @@ client ──rpc ranked_enqueue()──▶ Postgres
 `window(created_at)`: ±100 rating for the first 10 min, +50 every 10 min,
 capped at ±600.
 
-Scramble pool: a `scrambles` table pre-filled by the Edge Function (keep ≥500
-unused). The enqueue function pops one atomically. This avoids calling the
-Edge Function in the hot path.
+Scramble pool: a `scrambles` table kept at ≥500 unused by
+`POST /api/admin/scrambles/refill` (cubing.js in Node), called by a `pg_cron`
+job via `pg_net` in production and by `pnpm scrambles:refill` in dev. The
+enqueue function pops one atomically, so generation is never in the hot path.
 
 ### 3.2 Async Ranked — start (reveal) and submit
 

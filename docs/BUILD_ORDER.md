@@ -51,16 +51,20 @@ Ask before deviating from the stack or spec.
 - **Done when:** sign in, set username, solo solves appear in history.
 
 ## Phase 4 — Async Ranked
-- Scramble pool: Edge Function `scramble` + local refill route.
+- Scramble pool: `POST /api/admin/scrambles/refill` + `pnpm scrambles:refill`
+  (cron trigger enabled at launch; see docs/TODO.md).
 - `/ranked`: Ranked button → `ranked_enqueue` → navigate to
   `/ranked/m/[id]`.
 - Match page states: `pre-start` (Start button, warns about commitment) →
   `inspecting` → `solving` → `submitted` (opponent status) → `resolved`
   (result + rating delta + replay).
 - `POST /api/solve/submit` full verification path.
-- Pending matches list + polling (every 10s while on `/ranked`), and
-  resolution toasts from a Postgres Changes subscription to INSERTs on
-  `rating_history` filtered to `user_id=eq.<me>` (the only published table).
+- Pending matches list + polling (every 10s while on `/ranked`, 5s on a
+  waiting match page). Resolution toasts site-wide poll the user's own
+  `rating_history` every 15s (`ResultToasts`). Postgres Changes was the plan,
+  but with Realtime public access off, every channel needs `realtime.messages`
+  policies; polling is simpler and cheap at this scale. `rating_history` stays
+  in the publication if we switch later.
 - Housekeeping cron verified locally (`select housekeeping()`).
 - Extend `tests/db/security_test.sql` (or port it to pgTAP under
   `supabase/tests/`) for anything new.

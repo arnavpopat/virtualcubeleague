@@ -14,6 +14,7 @@ Read these before writing code, in this order:
 5. `supabase/schema.sql` — database schema, RLS, SQL functions.
 6. `docs/API.md` — server endpoints and realtime events.
 7. `docs/BUILD_ORDER.md` — phased implementation plan. Follow it in order.
+8. `docs/TODO.md` — deferred work outside the phases (e.g. Google sign-in).
 
 ## Stack (do not substitute without asking)
 
@@ -74,6 +75,9 @@ Schema changes: edit `supabase/schema.sql`, add a new timestamped file in
 `supabase db push`. Never edit a migration that has already been pushed.
 `supabase db reset --linked` wipes the hosted DB; only while it holds no
 real data. Port 3000 may be taken by another local app; use `next dev -p 3100`.
+Never run `next build` into `.next` while a dev server may be running (it
+breaks it): use `pnpm build:check` (outputs to `.next-build`). e2e runs its own
+dev server on port 3200 with `.next-e2e`.
 
 ## Project layout
 
