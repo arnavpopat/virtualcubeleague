@@ -79,6 +79,22 @@ Never run `next build` into `.next` while a dev server may be running (it
 breaks it): use `pnpm build:check` (outputs to `.next-build`). e2e runs its own
 dev server on port 3200 with `.next-e2e`.
 
+## Deployment
+
+- GitHub: `arnavpopat/virtualcubeleague` (private). Vercel builds every push:
+  `main` → production at https://virtualcubeleague.vercel.app; other branches
+  and PRs get preview URLs
+  (`virtualcubeleague-git-<branch>-arnavpopat2009-gmailcoms-projects.vercel.app`),
+  which sit behind Vercel login by default.
+- Production and previews currently use the same hosted **dev** Supabase
+  project as local development (separate prod project in Phase 8).
+- Vercel env vars: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+  (public by design), `SUPABASE_SERVICE_ROLE_KEY` (Sensitive). `NEXT_PUBLIC_*`
+  values are baked in at build time: changing them needs a redeploy.
+- Supabase Auth redirect allowlist must include the production URL and the
+  preview wildcard, or emailed links fall back to the Site URL.
+- Smoke-test a deploy with Playwright: `E2E_BASE_URL=<url> pnpm exec playwright test <spec>`.
+
 ## Project layout
 
 ```
