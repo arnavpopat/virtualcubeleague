@@ -12,6 +12,7 @@ import { enqueueRanked } from "@/lib/ranked/enqueue";
 import { type PendingSubmit, type SubmitResponse, findPending, submitWithRetry } from "@/lib/ranked/pending";
 import type { SolvePhase, SolveResult } from "@/lib/solve/session";
 import { createClient } from "@/lib/supabase/client";
+import { useKeyboardBlocked } from "@/lib/keyboardRequired";
 import { useHydrated } from "@/lib/useHydrated";
 import { useSettings } from "@/lib/useSettings";
 
@@ -25,6 +26,7 @@ export interface SolveView {
 }
 
 interface Props {
+  myUsername: string | null;
   userId: string;
   match: MatchRow;
   mine: SolveView | null;
@@ -34,10 +36,11 @@ interface Props {
 const DEADLINE_MS = 10 * 60 * 1000;
 const showTime = (s: SolveView | null) => (s === null ? "–" : s.dnf || s.time_ms === null ? "DNF" : formatTime(s.time_ms));
 
-export function MatchClient({ userId, match, mine, theirs }: Props) {
+export function MatchClient({ myUsername, userId, match, mine, theirs }: Props) {
   const router = useRouter();
   const { settings } = useSettings();
   const hydrated = useHydrated();
+  const keyboardBlocked = useKeyboardBlocked(); // Start on a phone would only end in a DNF
   const surface = useRef<SolveSurfaceHandle>(null);
   const [participantId, setParticipantId] = useState<string | null>(match.my_participant_id);
   const [phase, setPhase] = useState<SolvePhase>("idle");
@@ -110,6 +113,18 @@ export function MatchClient({ userId, match, mine, theirs }: Props) {
     void submit(r.dnf ? { participant_id: participantId, dnf: true } : { participant_id: participantId, moves: r.log, inspection_ms: r.inspection_ms });
   }, [participantId, submit]);
 
+  const [shared, setShared] = useState<string | null>(null);
+  const share = async () => {
+    if (!myUsername) return;
+    const url = `${location.origin}/share/${match.id}/${myUsername}`;
+    if (navigator.share) {
+      await navigator.share({ url, title: "My VirtualCubeLeague result" }).catch(() => undefined);
+    } else {
+      await navigator.clipboard?.writeText(url);
+      setShared("Link copied");
+    }
+  };
+
   const playAnother = async () => {
     const r = await enqueueRanked();
     if ("error" in r) setMessage(r.error);
@@ -142,7 +157,7 @@ export function MatchClient({ userId, match, mine, theirs }: Props) {
           {stage === "ready" || stage === "starting" ? (
             <div className="flex flex-col items-center gap-3 text-center">
               <button
-                onClick={start} disabled={stage === "starting" || !hydrated} data-testid="start"
+                onClick={start} disabled={stage === "starting" || !hydrated || keyboardBlocked} data-testid="start"
                 className="rounded-lg bg-neutral-900 px-8 py-3 font-semibold text-white disabled:opacity-60 dark:bg-white dark:text-black"
               >
                 {stage === "starting" ? "Revealing…" : "Start"}
@@ -202,6 +217,11 @@ export function MatchClient({ userId, match, mine, theirs }: Props) {
             </p>
           )}
           {replayScramble && <Replay scramble={replayScramble} players={replayPlayers} settings={settings} />}
+          {myUsername && match.delta && (
+            <button onClick={share} className="text-sm underline" data-testid="share-result">
+              {shared ?? "Share result"}
+            </button>
+          )}
           <button onClick={playAnother} className="rounded border border-neutral-500/40 px-4 py-2" data-testid="play-another">Play another</button>
         </div>
       )}

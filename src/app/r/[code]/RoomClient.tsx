@@ -16,6 +16,7 @@ import { type RoomEvents, SupabaseRoomTransport } from "@/lib/live/transport";
 import { submitWithRetry } from "@/lib/ranked/pending";
 import type { SolvePhase, SolveResult } from "@/lib/solve/session";
 import { createClient } from "@/lib/supabase/client";
+import { useKeyboardBlocked } from "@/lib/keyboardRequired";
 import { useHydrated } from "@/lib/useHydrated";
 import { useSettings } from "@/lib/useSettings";
 import { useUser } from "@/lib/useUser";
@@ -56,6 +57,7 @@ export function RoomClient({ code }: { code: string }) {
   const me = user?.id;
   const { settings } = useSettings();
   const hydrated = useHydrated();
+  const keyboardBlocked = useKeyboardBlocked();
   const surface = useRef<SolveSurfaceHandle>(null);
   const transport = useRef<SupabaseRoomTransport | null>(null);
 
@@ -388,7 +390,7 @@ export function RoomClient({ code }: { code: string }) {
               </select>
             )}
             <button
-              onClick={toggleReady} disabled={busy || !hydrated || !connected || players.length < 2} data-testid="ready"
+              onClick={toggleReady} disabled={busy || !hydrated || !connected || keyboardBlocked || players.length < 2} data-testid="ready"
               className={`rounded-lg px-8 py-3 font-semibold disabled:opacity-50 ${myReady ? "border border-neutral-500/40" : "bg-neutral-900 text-white dark:bg-white dark:text-black"}`}
             >
               {myReady ? "Not ready" : "Ready"}

@@ -37,6 +37,7 @@ export default function PrivacyPage() {
         <li>Your username, rating, win/loss record, best times, rating history, and leaderboard positions are public.</li>
         <li>After a ranked match or live round ends, your opponent can see your time and watch a replay of your solve.</li>
         <li>Your email address, your solo practice history, and anti-cheat data are never shown to other players.</li>
+        <li>If you share a match result, its public page shows your username, time, result and rating change. Your opponent appears only by their rating, never their name or time.</li>
       </ul>
 
       <h2>Cookies and local storage</h2>

@@ -117,6 +117,9 @@ Not supported: cstimer's `3 4 7 8` keys switch the outer-turn keys to wide
 turns until `space` resets them. Our keymap is stateless, so those keys are
 unbound.
 
+`?` (Shift+/) is reserved for the key cheat sheet and never turns the cube,
+even though `/` is bound to d′.
+
 Settings page lets users rebind. Store as `{ [code]: Move }` JSON in
 `profiles.keymap` (e.g. `{ "KeyI": "R" }`). Unbound keys are ignored.
 

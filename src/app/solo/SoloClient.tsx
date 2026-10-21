@@ -161,7 +161,7 @@ export function SoloClient() {
           )}
         </p>
         <p className="text-xs text-neutral-500">
-          Esc resets · <kbd>`</kbd> perf overlay · <Link className="underline" href="/settings">Settings</Link>
+          Esc resets · <kbd>?</kbd> keys · <kbd>`</kbd> perf overlay · <Link className="underline" href="/settings">Settings</Link>
         </p>
       </section>
       <SessionStats times={times} onClear={clear} />

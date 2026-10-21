@@ -111,7 +111,7 @@ export function Replay({ scramble, players, settings }: { scramble: string; play
   const state = playing ? "playing" : t >= end ? "ended" : "paused";
   return (
     <section className="flex w-full flex-col gap-4" data-testid="replay" data-state={state}>
-      <div className="grid grid-cols-2 gap-4">
+      <div className={`grid gap-4 ${players.length > 1 ? "grid-cols-2" : "grid-cols-1 justify-items-center"}`}>
         {players.map((p, i) => {
           // Whole ms, like the official time (verify() rounds), so the end readouts match it.
           const last = p.moves.length ? Math.round(p.moves[p.moves.length - 1].t) : 0;

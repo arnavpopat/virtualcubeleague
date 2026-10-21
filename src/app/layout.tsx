@@ -16,6 +16,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  // Absolute URLs for link-preview images (opengraph-image routes).
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://virtualcubeleague.com"),
   title: "VirtualCubeLeague",
   description: "Ranked 1v1 virtual speedcubing on your keyboard.",
 };

@@ -7,9 +7,10 @@ export async function UserMenu() {
   if (!user || user.is_anonymous) {
     return <Link href="/login" className="ml-auto" data-testid="sign-in">Sign in</Link>;
   }
-  const { data: profile } = await supabase.from("profiles").select("username").eq("id", user.id).single();
+  const { data: profile } = await supabase.from("profiles").select("username, is_admin").eq("id", user.id).single();
   return (
     <div className="ml-auto flex items-center gap-4">
+      {profile?.is_admin && <Link href="/admin" className="text-neutral-500">Admin</Link>}
       {profile?.username ? (
         <Link href={`/u/${profile.username}`} className="font-mono" data-testid="me">{profile.username}</Link>
       ) : (

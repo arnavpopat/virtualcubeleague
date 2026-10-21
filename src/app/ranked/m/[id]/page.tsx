@@ -28,8 +28,10 @@ export default async function MatchPage({ params }: { params: Promise<{ id: stri
       : null;
   };
 
+  const { data: me } = await supabase.from("profiles").select("username").eq("id", user.id).maybeSingle();
   return (
     <MatchClient
+      myUsername={me?.username ?? null}
       userId={user.id}
       match={match}
       mine={view(user.id)}

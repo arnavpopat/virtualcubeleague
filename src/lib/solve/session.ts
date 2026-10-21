@@ -113,6 +113,7 @@ export class SolveSession {
 
   private onKeyDown = (e: KeyboardEvent): void => {
     if (isTypingTarget(e.target)) return;
+    if (e.key === "?") return; // Shift+/ opens the key cheat sheet; it must never turn the cube (/ is d')
     const move = moveForKey(this.keymap, e);
     if (move === null) return;
     e.preventDefault();
