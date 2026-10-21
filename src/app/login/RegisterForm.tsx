@@ -64,7 +64,7 @@ export function RegisterForm({ next, confirmEmail }: { next: string; confirmEmai
       password,
       options: {
         data: { username },
-        emailRedirectTo: confirmEmailRedirect(next),
+        emailRedirectTo: confirmEmailRedirect(),
       },
     });
     clearTimeout(slowTimer);
@@ -95,7 +95,7 @@ export function RegisterForm({ next, confirmEmail }: { next: string; confirmEmai
           className="self-start underline"
           onClick={() => createClient().auth.resend({
             type: "signup", email: sentTo,
-            options: { emailRedirectTo: confirmEmailRedirect(next) },
+            options: { emailRedirectTo: confirmEmailRedirect() },
           })}
         >
           Resend the link

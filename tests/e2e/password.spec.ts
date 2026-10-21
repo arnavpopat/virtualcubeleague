@@ -73,8 +73,9 @@ test("register form: live username check, validation, and what it sends", async 
   await form.getByTestId("register").click();
   await expect(page.getByTestId("register-sent")).toContainText(`new-${run}@vcl-e2e.test`);
   expect(sent).toMatchObject({ email: `new-${run}@vcl-e2e.test`, password: PASSWORD, data: { username: wanted } });
-  // Confirmation links land on /auth/confirm (token hash), not the PKCE callback.
+  // Confirmation links land on /auth/confirm (token hash), then your profile.
   expect(new URL(redirectTo).pathname).toBe("/auth/confirm");
+  expect(new URL(redirectTo).searchParams.get("next")).toBe("/me");
 });
 
 test("default-template link opened on another device: email confirmed, asked to sign in", async ({ page }) => {
@@ -98,9 +99,9 @@ test("confirmation link works in a different browser than the one that registere
   created.push(link.user.id);
   // A fresh context = another device: no cookies from the registering browser.
   const page = await (await browser.newContext()).newPage();
-  await page.goto(`/auth/confirm?next=%2Franked&token_hash=${link.properties.hashed_token}&type=email`);
-  await page.waitForURL("**/ranked");
-  await expect(page.getByTestId("me")).toHaveText(username);
+  await page.goto(`/auth/confirm?next=%2Fme&token_hash=${link.properties.hashed_token}&type=email`);
+  await page.waitForURL(`**/u/${username}`);
+  await expect(page.getByTestId("profile-name")).toHaveText(username);
 });
 
 test("register: a mail-server failure shows a clear message, not a hang or raw error", async ({ page }) => {

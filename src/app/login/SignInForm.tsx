@@ -43,7 +43,7 @@ export function SignInForm({ next }: { next: string }) {
   const resend = async () => {
     await createClient().auth.resend({
       type: "signup", email: email.trim(),
-      options: { emailRedirectTo: confirmEmailRedirect(next) },
+      options: { emailRedirectTo: confirmEmailRedirect() },
     });
     setNotice("Sent a new confirmation link.");
   };
