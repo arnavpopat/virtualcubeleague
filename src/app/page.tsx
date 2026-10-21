@@ -52,7 +52,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
               </>
             ) : (
               <>
-                <Link href="/login?next=/ranked" className={btn("primary", "lg")} data-testid="cta-primary">Create an account</Link>
+                <Link href="/login?next=/ranked" className={btn("ranked", "lg")} data-testid="cta-primary">
+                  <Crown />Play ranked <span className="text-sm font-normal opacity-75">(account required)</span>
+                </Link>
                 <Link href="/solo" className={btn("secondary", "lg")}>Practice solo</Link>
               </>
             )}

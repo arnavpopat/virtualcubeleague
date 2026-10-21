@@ -59,7 +59,8 @@ test("touch-only devices see 'desktop keyboard required' until they confirm a ke
 
 test("landing page: the demo cube turns on keypress; signed-out CTA", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByTestId("cta-primary")).toHaveText("Create an account");
+  await expect(page.getByTestId("cta-primary")).toHaveText("Play ranked (account required)");
+  await expect(page.getByTestId("cta-primary")).toHaveAttribute("href", "/login?next=/ranked");
   await expect(page.getByTestId("demo-cube")).toBeVisible();
   await page.waitForFunction(() => window.__vcl !== undefined);
   await page.keyboard.press("KeyI"); // R
