@@ -39,6 +39,10 @@ export default function RootLayout({
           </nav>
         </header>
         <main>{children}</main>
+        <footer className="mx-auto flex max-w-6xl gap-4 px-4 py-8 text-xs text-neutral-500">
+          <Link href="/privacy">Privacy</Link>
+          <Link href="/terms">Terms</Link>
+        </footer>
         <ResultToasts />
       </body>
     </html>
