@@ -118,7 +118,8 @@ The async format makes cheating easy if unchecked. Minimum at launch:
 2. **Server-computed time** from log timestamps; client-reported time is
    ignored.
 3. **Flags** (stored, not auto-banning at launch):
-   - QTM < 30 on a random-state scramble (computer solver).
+   - QTM < 40 on a random-state scramble (computer solver). Solver output for
+     our scrambles measures 27–35 QTM; human solves are rarely under ~45.
    - Peak sustained TPS > 15 over any 2s window.
    - Timestamp variance too low (macro): std-dev of inter-move intervals
      < 8ms over ≥20 moves.

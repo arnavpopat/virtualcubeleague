@@ -103,13 +103,19 @@ back to the QWERTY character in the table.
 | `KeyP` (p) | z  | `KeyQ` (q) | z' |
 | `KeyX` (x) | M' | `Period` (.) | M' |
 | `Digit5` (5) | M  | `Digit6` (6) | M  |
-| `KeyC` (c) | u  | `Comma` (,) | u' |
+| `Digit2` (2) | E  | `Digit9` (9) | E' |
+| `Digit0` (0) | S  | `Digit1` (1) | S' |
+| `Comma` (,) | u  | `KeyC` (c) | u' |
 | `KeyZ` (z) | d  | `Slash` (/) | d' |
 
-Before relying on this table, **verify it against cstimer's source**
-(`js/cstimer/virtualcube.js` or its keyboard settings UI, which lists the
-bindings). Fix any discrepancy here and in `keymap.ts`. Do not copy code;
-only the key→move mapping (facts, not code).
+**Verified** against cstimer's source (`src/js/twisty/twistynnn.js`,
+`generateCubeKeyMapping`, commit `2547d82`, Sep 2026); `tests/engine/keymap.test.ts`
+pins every binding. The first draft of this table had `c`/`,` swapped and was
+missing the `1 2 9 0` slice keys. Only the key→move facts were taken; no code.
+
+Not supported: cstimer's `3 4 7 8` keys switch the outer-turn keys to wide
+turns until `space` resets them. Our keymap is stateless, so those keys are
+unbound.
 
 Settings page lets users rebind. Store as `{ [code]: Move }` JSON in
 `profiles.keymap` (e.g. `{ "KeyI": "R" }`). Unbound keys are ignored.
@@ -162,7 +168,7 @@ Rules:
 - Solved must also not be reached *before* the last move (client should have
   stopped). If it is, truncate at the first solved index and compute time
   from there (tolerant), but add no flag.
-- Flags thresholds (from SPEC § 4): `qtm < 30` → LOW_MOVE_COUNT;
+- Flags thresholds (from SPEC § 4): `qtm < 40` → LOW_MOVE_COUNT;
   `peak_tps_2s > 15` → HIGH_TPS; stddev of inter-move intervals < 8ms over
   ≥ 20 moves → UNIFORM_TIMING.
 

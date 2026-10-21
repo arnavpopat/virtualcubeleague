@@ -47,3 +47,6 @@ supabase/.branches/
 # test output
 /test-results/
 /playwright-report/
+
+# coverage
+/coverage/
