@@ -877,6 +877,7 @@ export type Database = {
         }[]
       }
       new_room_code: { Args: never; Returns: string }
+      player_rank: { Args: { p_user: string }; Returns: number }
       ranked_enqueue: {
         Args: { p_puzzle?: Database["public"]["Enums"]["puzzle_t"] }
         Returns: string

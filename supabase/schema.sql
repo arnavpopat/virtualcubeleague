@@ -284,6 +284,17 @@ language sql stable as $$
     else least(350, sqrt(rd*rd + 34.6*34.6 * extract(epoch from (now() - updated_at)) / 86400.0)) end;
 $$;
 
+-- Rating-leaderboard place for anyone, not just the listed top 100: 1 + established
+-- players (the ones the Rating leaderboard lists) rated above them. For a provisional
+-- player it's where they'd place. Null for an unknown id. Reads only public columns.
+create or replace function player_rank(p_user uuid) returns int
+language sql stable set search_path = public as $$
+  select 1 + (select count(*)::int from profiles o
+               where o.id <> me.id and o.username is not null
+                 and effective_rd(o.rd, o.rating_updated_at) < 110 and o.rating > me.rating)
+    from profiles me where me.id = p_user;
+$$;
+
 -- ===========================================================================
 -- Views
 -- ===========================================================================
@@ -922,6 +933,8 @@ grant execute on function username_available(text) to anon, authenticated;
 grant execute on function has_password() to authenticated;
 -- Used by the leaderboard views (security_invoker), so the querying role needs it
 grant execute on function effective_rd(double precision, timestamptz) to anon, authenticated;
+-- Ranked page and profiles: anyone's leaderboard place
+grant execute on function player_rank(uuid) to anon, authenticated;
 -- Server only (route handlers with the service role key)
 grant execute on function solve_submit(uuid, boolean, int, int, int, int, jsonb, text[]),
   solo_submit(uuid, text, int, int, int, int, jsonb, text[]),

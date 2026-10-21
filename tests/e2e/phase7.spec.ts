@@ -142,7 +142,8 @@ test("ranked page: rating card with tier, progress, place and stats", async ({ b
   await expect(page.getByTestId("stat-win-rate")).toHaveText("75.0%");
   await expect(page.getByTestId("stat-streak")).toHaveText("1");
   await expect(page.getByTestId("stat-best-streak")).toHaveText("2");
-  await expect(page.getByTestId("rank-place")).toHaveText("Provisional");
+  // Provisional players still get a place: where they'd rank among established players.
+  await expect(page.getByTestId("rank-place")).toHaveText(/^#[\d,]+$/);
   await expect(page.getByTestId("rank-place")).toHaveAttribute("href", "/leaderboard");
   await expect(page.getByTestId("play-ranked")).toBeVisible();
 });

@@ -26,18 +26,17 @@ export default async function RankedPage() {
     .from("profiles").select("username, rating, rd, rating_updated_at, wins, losses, draws").eq("id", user.id).single();
   if (!profile?.username) redirect("/onboarding?next=/ranked");
 
-  const [matches, { data: history }, { data: board }] = await Promise.all([
+  const [matches, { data: history }, { data: rank }] = await Promise.all([
     loadMyMatches(supabase, user.id),
     supabase.from("rating_history").select("outcome").eq("user_id", user.id).order("created_at"),
-    supabase.from("leaderboard_all_time").select("user_id"),
+    supabase.rpc("player_rank", { p_user: user.id }),
   ]);
   const { current, best } = winStreaks((history ?? []).map((h) => h.outcome));
-  const place = (board ?? []).findIndex((r) => r.user_id === user.id);
   const stats: RankStats = {
     rating: profile.rating,
     rd: Math.round(effectiveRd(profile.rd, profile.rating_updated_at)),
     provisional: isProvisional(profile.rd, profile.rating_updated_at),
-    rank: place >= 0 ? place + 1 : null,
+    rank: rank ?? null,
     matches: profile.wins + profile.losses + profile.draws,
     wins: profile.wins,
     streak: current,

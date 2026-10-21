@@ -440,6 +440,24 @@ do $$ begin perform has_password(); raise exception 'FAIL: anon can call has_pas
 exception when insufficient_privilege then raise notice 'PASS: has_password is for signed-in users only'; end $$;
 reset role;
 
+-- ---- player_rank: established players rated above, any rank ----
+\set K1 '''b1000000-0000-0000-0000-0000000000b1'''
+\set K2 '''b2000000-0000-0000-0000-0000000000b2'''
+\set K3 '''b3000000-0000-0000-0000-0000000000b3'''
+reset role;
+insert into auth.users (id, raw_user_meta_data) values
+  (:K1, '{"username": "rank_top"}'), (:K2, '{"username": "rank_prov"}'), (:K3, '{"username": "rank_me"}');
+update profiles set rating = 9001, rd = 50, rating_updated_at = now() where id = :K1;   -- established, above everyone
+update profiles set rating = 9002, rd = 350 where id = :K2;                             -- provisional: not counted
+update profiles set rating = 8999, rd = 50, rating_updated_at = now() where id = :K3;
+set role anon;
+select player_rank(:K1) = 1 and player_rank(:K3) = 2 and player_rank(:K2) = 1
+   and player_rank('00000000-0000-0000-0000-00000000dead') is null as ok \gset
+reset role;
+\if :ok \echo PASS: player_rank counts established players above (anon can call) \else \echo FAIL: player_rank \endif
+delete from profiles where id in (:K1, :K2, :K3);
+delete from auth.users where id in (:K1, :K2, :K3);
+
 -- ---- account deletion ----
 \set X '''de000000-0000-0000-0000-0000000000de'''
 \set Y '''ad000000-0000-0000-0000-0000000000ad'''
