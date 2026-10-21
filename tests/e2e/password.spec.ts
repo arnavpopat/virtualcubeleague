@@ -172,3 +172,29 @@ test("forgot password: reset link → new password → sign in with it", async (
   await signIn(page, email, newPassword);
   await page.waitForURL("**/ranked");
 });
+
+test("settings: a passwordless account (like Google sign-up) can set a password and then use it", async ({ page }) => {
+  // No password, signed in by link, the same situation as a Google-only account.
+  const email = `e2e-pw-${run}-nopw@vcl-e2e.test`;
+  const username = `pwnopw_${run}`.slice(0, 20);
+  const { data, error } = await admin.auth.admin.createUser({ email, email_confirm: true, user_metadata: { username } });
+  if (error) throw error;
+  created.push(data.user.id);
+  const { data: link } = await admin.auth.admin.generateLink({ type: "magiclink", email });
+  await page.goto(`/auth/confirm?token_hash=${link!.properties!.hashed_token}&type=magiclink&next=/settings`);
+  await page.waitForURL("**/settings");
+
+  const form = page.getByTestId("password-form");
+  await form.getByLabel("New password", { exact: true }).fill("set-later-pass-3");
+  await form.getByLabel("Confirm new password").fill("set-later-pass-4");
+  await form.getByRole("button").click();
+  await expect(form.getByTestId("password-error")).toHaveText("Passwords don't match.");
+  await form.getByLabel("Confirm new password").fill("set-later-pass-3");
+  await form.getByRole("button").click();
+  await expect(form.getByTestId("password-saved")).toContainText(email);
+
+  await page.context().clearCookies();
+  await signIn(page, email, "set-later-pass-3");
+  await page.waitForURL("**/ranked");
+  await expect(page.getByTestId("me")).toHaveText(username);
+});
