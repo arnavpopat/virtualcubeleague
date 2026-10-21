@@ -68,8 +68,8 @@ export default async function ProfilePage({ params }: { params: Params }) {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-10 px-4 py-10">
       <header className="flex flex-col gap-2">
-        <h1 className="font-mono text-3xl font-semibold" data-testid="profile-name">{profile.username}</h1>
-        <p className="text-sm text-neutral-500">Joined {new Date(profile.created_at).toLocaleDateString()}</p>
+        <h1 className="font-mono text-3xl" data-testid="profile-name">{profile.username}</h1>
+        <p className="text-sm text-muted">Joined {new Date(profile.created_at).toLocaleDateString()}</p>
       </header>
 
       <section className="grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -84,41 +84,41 @@ export default async function ProfilePage({ params }: { params: Params }) {
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">Recent ranked matches</h2>
+        <h2 className="text-lg">Recent ranked matches</h2>
         {history && history.length > 0 ? (
           <ul className="font-mono text-sm">
             {history.map((h) => {
               const delta = Math.round(h.rating_after) - Math.round(h.rating_before);
               return (
-                <li key={h.id} className="flex justify-between border-b border-neutral-500/20 py-1">
+                <li key={h.id} className="flex justify-between border-b border-line py-1">
                   <span>{h.outcome ?? "–"}</span>
-                  <span className={delta >= 0 ? "text-green-500" : "text-red-500"}>{delta >= 0 ? `+${delta}` : `−${-delta}`}</span>
-                  <span className="text-neutral-500">{new Date(h.created_at).toLocaleDateString()}</span>
+                  <span className={delta >= 0 ? "text-success" : "text-danger"}>{delta >= 0 ? `+${delta}` : `−${-delta}`}</span>
+                  <span className="text-muted">{new Date(h.created_at).toLocaleDateString()}</span>
                 </li>
               );
             })}
           </ul>
         ) : (
-          <p className="text-sm text-neutral-500">No ranked matches yet.</p>
+          <p className="text-sm text-muted">No ranked matches yet.</p>
         )}
       </section>
 
       {isMe && (
         <section className="flex flex-col gap-3" data-testid="solo-history">
-          <h2 className="text-lg font-semibold">Your solo history</h2>
-          <p className="text-xs text-neutral-500">Only you can see this.</p>
+          <h2 className="text-lg">Your solo history</h2>
+          <p className="text-xs text-muted">Only you can see this.</p>
           {solos && solos.length > 0 ? (
             <ul className="font-mono text-sm">
               {solos.map((s) => (
-                <li key={s.id} className="flex justify-between border-b border-neutral-500/20 py-1">
+                <li key={s.id} className="flex justify-between border-b border-line py-1">
                   <span>{s.time_ms != null ? formatTime(s.time_ms) : "DNF"}</span>
-                  <span className="text-neutral-500">{s.qtm} qtm · {(s.tps ?? 0).toFixed(2)} tps</span>
-                  <span className="text-neutral-500">{new Date(s.created_at).toLocaleDateString()}</span>
+                  <span className="text-muted">{s.qtm} qtm · {(s.tps ?? 0).toFixed(2)} tps</span>
+                  <span className="text-muted">{new Date(s.created_at).toLocaleDateString()}</span>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-neutral-500">No saved solo solves yet. Solve on the Solo page while signed in.</p>
+            <p className="text-sm text-muted">No saved solo solves yet. Solve on the Solo page while signed in.</p>
           )}
         </section>
       )}
@@ -128,10 +128,10 @@ export default async function ProfilePage({ params }: { params: Params }) {
 
 function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
-    <div className="rounded border border-neutral-500/20 px-4 py-3">
-      <div className="text-xs text-neutral-500">{label}</div>
+    <div className="rounded-2xl border border-line bg-surface px-4 py-3 shadow-sm">
+      <div className="text-xs text-muted">{label}</div>
       <div className="font-mono text-xl">{value}</div>
-      {note && <div className="text-xs text-neutral-500">{note}</div>}
+      {note && <div className="text-xs text-muted">{note}</div>}
     </div>
   );
 }

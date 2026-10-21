@@ -161,6 +161,7 @@ test("username taken during sign-up: the account works and asks for a username",
 });
 
 test("forgot password: reset link → new password → sign in with it", async ({ page }) => {
+  test.setTimeout(60_000); // three sign-ins plus a password change; slow under full-suite load
   const { email } = await account("reset", { username: `pwreset_${run}`.slice(0, 20) });
   await page.goto("/login");
   await page.getByRole("button", { name: "Forgot password?" }).click();
@@ -185,6 +186,7 @@ test("forgot password: reset link → new password → sign in with it", async (
 });
 
 test("settings: a passwordless account (like Google sign-up) can set a password and then use it", async ({ page }) => {
+  test.setTimeout(60_000); // CLI calls (makePasswordless) plus full sign-in flows
   // No stored password: the same situation as a Google-only account.
   const email = `e2e-pw-${run}-nopw@vcl-e2e.test`;
   const username = `pwnopw_${run}`.slice(0, 20);
@@ -215,6 +217,7 @@ test("settings: a passwordless account (like Google sign-up) can set a password 
 });
 
 test("onboarding: an account without a password gets an optional set-password step (skip or set)", async ({ browser }) => {
+  test.setTimeout(90_000); // CLI calls (makePasswordless) plus full sign-in flows
   for (const choice of ["skip", "set"] as const) {
     // No password and no username: what a brand-new Google sign-up looks like.
     const email = `e2e-pw-${run}-onb${choice}@vcl-e2e.test`;

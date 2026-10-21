@@ -17,15 +17,15 @@ export default function DemoCube() {
       <SolveSurface ref={surface} settings={settings} freePlay timer="none" requireKeyboard={false} />
       <div className="flex flex-wrap justify-center gap-2 text-xs">
         {HINTS.map(([keys, moves]) => (
-          <span key={keys} className="rounded border border-neutral-500/30 px-2 py-1">
+          <span key={keys} className="rounded-lg border border-line bg-surface px-2 py-1 shadow-sm">
             <span className="font-mono font-semibold uppercase">{keys}</span>
-            <span className="text-neutral-500"> → {moves}</span>
+            <span className="text-muted"> → {moves}</span>
           </span>
         ))}
       </div>
-      <p className="text-xs text-neutral-500">
+      <p className="text-xs text-muted">
         Try it: press keys to turn the cube · <kbd>?</kbd> all keys ·{" "}
-        <button className="underline" onClick={() => surface.current?.reset()}>reset</button>
+        <button className="link" onClick={() => surface.current?.reset()}>reset</button>
       </p>
     </div>
   );

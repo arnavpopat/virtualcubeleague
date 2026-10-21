@@ -22,6 +22,7 @@ import { useSettings } from "@/lib/useSettings";
 import { useUser } from "@/lib/useUser";
 import { type RoomPlayer, RoomPlayers } from "./RoomPlayers";
 import { RoomScoreboard } from "./RoomScoreboard";
+import { btn, select } from "@/components/ui";
 
 interface Room {
   id: string;
@@ -323,14 +324,14 @@ export function RoomClient({ code }: { code: string }) {
   })) : []), [last, ordered, me]);
 
   // ---- render ----
-  if (user === undefined) return <div className="p-10 text-center text-neutral-500">Loading…</div>;
+  if (user === undefined) return <div className="p-10 text-center text-muted">Loading…</div>;
   if (user === null) {
     return (
       <div className="mx-auto flex max-w-sm flex-col items-center gap-4 px-4 py-20 text-center">
-        <h1 className="text-2xl font-semibold">Live room {code}</h1>
-        <p className="text-neutral-500">Sign in, or jump in as a guest. Live rooms are unrated.</p>
+        <h1 className="text-2xl">Live room {code}</h1>
+        <p className="text-muted">Sign in, or jump in as a guest. Live rooms are unrated.</p>
         <button
-          className="w-full rounded bg-neutral-900 px-4 py-2 text-white disabled:opacity-60 dark:bg-white dark:text-black"
+          className={btn("primary", "lg", "w-full")}
           disabled={!hydrated} data-testid="join-guest"
           onClick={async () => {
             const { error: e } = await supabase.auth.signInAnonymously();
@@ -339,8 +340,8 @@ export function RoomClient({ code }: { code: string }) {
         >
           Join as guest
         </button>
-        <Link className="underline" href={`/login?next=/r/${code}`}>Sign in with email</Link>
-        {error && <p className="text-sm text-red-500">{error}</p>}
+        <Link className="link" href={`/login?next=/r/${code}`}>Sign in with email</Link>
+        {error && <p className="text-sm text-danger">{error}</p>}
       </div>
     );
   }
@@ -353,11 +354,11 @@ export function RoomClient({ code }: { code: string }) {
       <section className="flex flex-col items-center gap-4">
         <header className="flex flex-wrap items-center justify-center gap-3 text-sm">
           <span className="font-mono text-lg">{code}</span>
-          <span className="text-neutral-500">{room ? FORMAT_LABEL[room.format] : ""} · unrated</span>
-          <button className="underline" onClick={copyLink}>Copy invite link</button>
+          <span className="text-muted">{room ? FORMAT_LABEL[room.format] : ""} · unrated</span>
+          <button className={btn("secondary", "sm")} onClick={copyLink}>Copy invite link</button>
         </header>
 
-        <p className="min-h-6 text-center font-mono text-sm text-neutral-500" data-testid="scramble">{active ? scramble : ""}</p>
+        <p className="min-h-6 text-center font-mono text-sm text-muted" data-testid="scramble">{active ? scramble : ""}</p>
         <div className="relative w-full">
           <SolveSurface ref={surface} settings={settings} onPhase={setSolvePhase} onFinish={onFinish} timer="right" />
           {counting && (
@@ -369,7 +370,7 @@ export function RoomClient({ code }: { code: string }) {
           )}
         </div>
 
-        <p className="min-h-5 text-sm text-neutral-500" data-testid="room-phase" data-phase={active ? (counting ? "countdown" : solvePhase) : inLobby ? "lobby" : matchOver ? "finished" : "between"}>
+        <p className="min-h-5 text-sm text-muted" data-testid="room-phase" data-phase={active ? (counting ? "countdown" : solvePhase) : inLobby ? "lobby" : matchOver ? "finished" : "between"}>
           {active && !counting && solvePhase === "inspecting" && "Inspecting. Your timer starts on your first turn."}
           {active && solvePhase === "solving" && "Solving…"}
           {active && solvePhase === "done" && (submitState === "submitting" ? "Submitting…" : "Waiting for your opponent…")}
@@ -384,14 +385,14 @@ export function RoomClient({ code }: { code: string }) {
               <select
                 aria-label="Format" value={room?.format} data-testid="format"
                 onChange={(e) => void setFormat(e.target.value as Format)}
-                className="rounded border border-neutral-500/40 bg-transparent px-2 py-2 text-sm"
+                className={select}
               >
                 {(Object.keys(FORMAT_LABEL) as Format[]).map((f) => <option key={f} value={f}>{FORMAT_LABEL[f]}</option>)}
               </select>
             )}
             <button
               onClick={toggleReady} disabled={busy || !hydrated || !connected || keyboardBlocked || players.length < 2} data-testid="ready"
-              className={`rounded-lg px-8 py-3 font-semibold disabled:opacity-50 ${myReady ? "border border-neutral-500/40" : "bg-neutral-900 text-white dark:bg-white dark:text-black"}`}
+              className={btn(myReady ? "secondary" : "accent", "lg", "min-w-40")}
             >
               {myReady ? "Not ready" : "Ready"}
             </button>
@@ -411,17 +412,17 @@ export function RoomClient({ code }: { code: string }) {
 
         {matchOver && (
           <div className="flex flex-col items-center gap-2">
-            <button onClick={rematch} disabled={busy || !hydrated} data-testid="rematch" className="rounded-lg bg-neutral-900 px-8 py-3 font-semibold text-white disabled:opacity-60 dark:bg-white dark:text-black">
+            <button onClick={rematch} disabled={busy || !hydrated} data-testid="rematch" className={btn("accent", "lg")}>
               Rematch
             </button>
             {user.is_anonymous && (
-              <p className="text-sm text-neutral-500">
-                Playing as a guest. <Link className="underline" href="/login?next=/ranked">Create an account</Link> to play ranked.
+              <p className="text-sm text-muted">
+                Playing as a guest. <Link className="link" href="/login?next=/ranked">Create an account</Link> to play ranked.
               </p>
             )}
           </div>
         )}
-        {error && room && <p className="text-sm text-red-500">{error}</p>}
+        {error && room && <p className="text-sm text-danger">{error}</p>}
       </section>
 
       <aside className="flex flex-col gap-6">

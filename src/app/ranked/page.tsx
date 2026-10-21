@@ -15,7 +15,7 @@ export default async function RankedPage() {
     return (
       <div className="mx-auto max-w-xl px-4 py-20 text-center">
         <p>Guest accounts can join live rooms but can&apos;t play ranked.</p>
-        <Link className="underline" href="/login?next=/ranked">Sign in with email</Link>
+        <Link className="link" href="/login?next=/ranked">Sign in with email</Link>
       </div>
     );
   }

@@ -25,35 +25,35 @@ export default async function AdminSolvePage({ params }: { params: Promise<{ id:
 
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-6 px-4 py-10">
-      <Link href="/admin" className="text-sm underline">← Flagged solves</Link>
+      <Link href="/admin" className="text-sm link">← Flagged solves</Link>
       <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold">
+        <h1 className="text-2xl">
           <span className="font-mono">{s.profiles?.username ?? "–"}</span> · {s.dnf || s.time_ms === null ? "DNF" : formatTime(s.time_ms)}
         </h1>
-        <p className="text-sm text-neutral-500">{s.mode} · {new Date(s.created_at).toLocaleString()}</p>
+        <p className="text-sm text-muted">{s.mode} · {new Date(s.created_at).toLocaleString()}</p>
       </header>
 
       <ul className="flex flex-col gap-1 text-sm" data-testid="flag-list">
         {s.flags.map((f) => (
           <li key={f}>
-            <span className={`font-mono ${FLAG_INFO[f]?.suspicious ? "text-red-500" : "text-neutral-500"}`}>{f}</span>
+            <span className={`font-mono ${FLAG_INFO[f]?.suspicious ? "text-danger" : "text-muted"}`}>{f}</span>
             {" "}{FLAG_INFO[f]?.label ?? ""}
           </li>
         ))}
       </ul>
 
       <dl className="grid grid-cols-2 gap-x-6 gap-y-1 font-mono text-sm sm:grid-cols-4">
-        <dt className="text-neutral-500">QTM / HTM</dt><dd>{s.qtm} / {s.htm}</dd>
-        <dt className="text-neutral-500">TPS</dt><dd>{s.tps?.toFixed(2) ?? "–"}</dd>
-        <dt className="text-neutral-500">Peak TPS (2s)</dt><dd>{v?.ok ? v.peak_tps_2s.toFixed(2) : "–"}</dd>
-        <dt className="text-neutral-500">Inspection (client)</dt><dd>{s.inspection_ms != null ? formatTime(s.inspection_ms) : "–"}</dd>
+        <dt className="text-muted">QTM / HTM</dt><dd>{s.qtm} / {s.htm}</dd>
+        <dt className="text-muted">TPS</dt><dd>{s.tps?.toFixed(2) ?? "–"}</dd>
+        <dt className="text-muted">Peak TPS (2s)</dt><dd>{v?.ok ? v.peak_tps_2s.toFixed(2) : "–"}</dd>
+        <dt className="text-muted">Inspection (client)</dt><dd>{s.inspection_ms != null ? formatTime(s.inspection_ms) : "–"}</dd>
       </dl>
 
-      <p className="font-mono text-sm text-neutral-500">{s.scramble}</p>
-      {moves.length > 0 ? <AdminReplay scramble={s.scramble} moves={moves} dnf={s.dnf} /> : <p className="text-neutral-500">No moves recorded (DNF).</p>}
+      <p className="font-mono text-sm text-muted">{s.scramble}</p>
+      {moves.length > 0 ? <AdminReplay scramble={s.scramble} moves={moves} dnf={s.dnf} /> : <p className="text-muted">No moves recorded (DNF).</p>}
       {moves.length > 0 && (
         <details className="text-sm">
-          <summary className="cursor-pointer text-neutral-500">Move log ({moves.length})</summary>
+          <summary className="cursor-pointer text-muted">Move log ({moves.length})</summary>
           <p className="mt-2 break-words font-mono text-xs">{moves.map((m) => `${m.m}@${Math.round(m.t)}`).join("  ")}</p>
         </details>
       )}

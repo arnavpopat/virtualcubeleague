@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { formatTime } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
+import { pill } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Leaderboard · VirtualCubeLeague" };
 
@@ -15,13 +16,13 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-10">
-      <h1 className="text-2xl font-semibold">Leaderboard</h1>
+      <h1 className="text-2xl">Leaderboard</h1>
       <nav className="flex gap-2 text-sm" aria-label="Leaderboard period">
         <TabLink href="/leaderboard" active={tab === "all"}>Rating</TabLink>
         <TabLink href="/leaderboard?tab=weekly" active={tab === "weekly"}>This week</TabLink>
         <TabLink href="/leaderboard?tab=fastest" active={tab === "fastest"}>Fastest</TabLink>
       </nav>
-      <p className="text-sm text-neutral-500">
+      <p className="text-sm text-muted">
         {tab === "all" && "Top 100 by rating. Provisional players (± 110 or more) aren't listed yet."}
         {tab === "weekly" && "Top 100 by rating gained in the last 7 days, with at least 5 ranked matches."}
         {tab === "fastest" && "Top 100 single solves from ranked matches. Solo practice and flagged solves don't count."}
@@ -38,7 +39,7 @@ function TabLink({ href, active, children }: { href: string; active: boolean; ch
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`rounded-full px-4 py-1.5 ${active ? "bg-neutral-900 text-white dark:bg-white dark:text-black" : "border border-neutral-500/30"}`}
+      className={pill(active)}
     >
       {children}
     </Link>
@@ -53,7 +54,7 @@ async function AllTime({ me }: { me?: string }) {
   return (
     <table className="w-full text-sm tabular-nums" data-testid="leaderboard-all">
       <thead>
-        <tr className="text-left text-neutral-500">
+        <tr className="text-left text-muted">
           <th className="py-2 pr-2 font-normal">#</th>
           <th className="font-normal">Player</th>
           <th className="text-right font-normal">Rating</th>
@@ -63,10 +64,10 @@ async function AllTime({ me }: { me?: string }) {
       </thead>
       <tbody>
         {rows.map((r, i) => (
-          <tr key={r.user_id} className={`border-t border-neutral-500/20 ${r.user_id === me ? "font-semibold" : ""}`}>
-            <td className="py-2 pr-2 text-neutral-500">{i + 1}</td>
+          <tr key={r.user_id} className={`border-t border-line ${r.user_id === me ? "font-semibold" : ""}`}>
+            <td className="py-2 pr-2 text-muted">{i + 1}</td>
             <td><Link className="font-mono hover:underline" href={`/u/${r.username}`}>{r.username}</Link></td>
-            <td className="text-right font-mono">{Math.round(r.rating ?? 0)} <span className="text-neutral-500">±{Math.round(r.rd ?? 0)}</span></td>
+            <td className="text-right font-mono">{Math.round(r.rating ?? 0)} <span className="text-muted">±{Math.round(r.rd ?? 0)}</span></td>
             <td className="hidden text-right font-mono sm:table-cell">{r.wins}–{r.losses}–{r.draws}</td>
             <td className="text-right font-mono">{r.best_single_ms != null ? formatTime(r.best_single_ms) : "–"}</td>
           </tr>
@@ -83,7 +84,7 @@ async function Weekly({ me }: { me?: string }) {
   return (
     <table className="w-full text-sm tabular-nums" data-testid="leaderboard-weekly">
       <thead>
-        <tr className="text-left text-neutral-500">
+        <tr className="text-left text-muted">
           <th className="py-2 pr-2 font-normal">#</th>
           <th className="font-normal">Player</th>
           <th className="text-right font-normal">Gain</th>
@@ -95,8 +96,8 @@ async function Weekly({ me }: { me?: string }) {
         {rows.map((r, i) => {
           const gain = Math.round(r.gain ?? 0);
           return (
-            <tr key={r.user_id} className={`border-t border-neutral-500/20 ${r.user_id === me ? "font-semibold" : ""}`}>
-              <td className="py-2 pr-2 text-neutral-500">{i + 1}</td>
+            <tr key={r.user_id} className={`border-t border-line ${r.user_id === me ? "font-semibold" : ""}`}>
+              <td className="py-2 pr-2 text-muted">{i + 1}</td>
               <td><Link className="font-mono hover:underline" href={`/u/${r.username}`}>{r.username}</Link></td>
               <td className="text-right font-mono">{gain > 0 ? `+${gain}` : gain < 0 ? `−${-gain}` : "±0"}</td>
               <td className="text-right font-mono">{r.games}</td>
@@ -116,7 +117,7 @@ async function Fastest({ me }: { me?: string }) {
   return (
     <table className="w-full text-sm tabular-nums" data-testid="leaderboard-fastest">
       <thead>
-        <tr className="text-left text-neutral-500">
+        <tr className="text-left text-muted">
           <th className="py-2 pr-2 font-normal">#</th>
           <th className="font-normal">Player</th>
           <th className="text-right font-normal">Best single</th>
@@ -125,8 +126,8 @@ async function Fastest({ me }: { me?: string }) {
       </thead>
       <tbody>
         {rows.map((r, i) => (
-          <tr key={r.user_id} className={`border-t border-neutral-500/20 ${r.user_id === me ? "font-semibold" : ""}`}>
-            <td className="py-2 pr-2 text-neutral-500">{i + 1}</td>
+          <tr key={r.user_id} className={`border-t border-line ${r.user_id === me ? "font-semibold" : ""}`}>
+            <td className="py-2 pr-2 text-muted">{i + 1}</td>
             <td><Link className="font-mono hover:underline" href={`/u/${r.username}`}>{r.username}</Link></td>
             <td className="text-right font-mono">{r.best_ms != null ? formatTime(r.best_ms) : "–"}</td>
             <td className="text-right font-mono">{r.solves}</td>
@@ -138,5 +139,5 @@ async function Fastest({ me }: { me?: string }) {
 }
 
 function Empty() {
-  return <p className="py-10 text-center text-neutral-500" data-testid="leaderboard-empty">Nobody qualifies yet. Play ranked to get on the board.</p>;
+  return <p className="py-10 text-center text-muted" data-testid="leaderboard-empty">Nobody qualifies yet. Play ranked to get on the board.</p>;
 }

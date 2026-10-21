@@ -20,11 +20,11 @@ test("dark by default even on a light-mode device; toggle to light sticks across
   const page = await (await browser.newContext({ colorScheme: "light" })).newPage();
   await page.goto("/");
   expect(await theme(page)).toBe("dark");
-  expect(await bg(page)).toBe("rgb(31, 34, 40)"); // #1f2228
+  expect(await bg(page)).toBe("rgb(38, 38, 36)"); // --bg dark #262624
 
   await page.getByTestId("theme-toggle").click(); // dark → light
   expect(await theme(page)).toBe("light");
-  expect(await bg(page)).toBe("rgb(255, 255, 255)");
+  expect(await bg(page)).toBe("rgb(250, 249, 245)"); // --bg light #faf9f5
   await page.reload();
   expect(await theme(page)).toBe("light");
 });

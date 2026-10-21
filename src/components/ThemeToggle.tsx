@@ -32,7 +32,7 @@ export function ThemeToggle() {
       title={`Theme: ${LABEL[theme]} (click to change)`}
       aria-label={`Theme: ${LABEL[theme]}. Switch to ${LABEL[NEXT[theme]]}`}
       data-testid="theme-toggle" data-theme-pref={theme}
-      className="rounded p-1.5 text-neutral-500 hover:text-current"
+      className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-[background-color,color,transform] duration-150 hover:bg-surface-2 hover:text-fg active:scale-90"
     >
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         <Icon theme={theme} />

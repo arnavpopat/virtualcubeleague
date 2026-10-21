@@ -139,9 +139,9 @@ export function SoloClient() {
   return (
     <div className="mx-auto grid max-w-6xl gap-8 px-4 py-6 lg:grid-cols-[1fr_280px]">
       <section className="flex flex-col items-center gap-4">
-        <p className="min-h-6 text-center font-mono text-sm text-neutral-500" data-testid="scramble">{scramble}</p>
+        <p className="min-h-6 text-center font-mono text-sm text-muted" data-testid="scramble">{scramble}</p>
         <SolveSurface ref={surface} settings={settings} freePlay onPhase={setPhase} onFinish={onFinish} />
-        <p className="text-sm text-neutral-500" data-testid="phase" data-phase={phase}>
+        <p className="text-sm text-muted" data-testid="phase" data-phase={phase}>
           {phase === "idle" && "Press Space to scramble. Turning the cube now is untimed practice."}
           {phase === "inspecting" && "Inspecting. The timer starts on your first turn."}
           {phase === "solving" && "Solving…"}
@@ -150,18 +150,18 @@ export function SoloClient() {
               ? `${formatTime(last.time)} · ${last.qtm} QTM · ${last.tps.toFixed(2)} TPS. Space for the next one.`
               : "DNF. Space for the next one.")}
         </p>
-        <p className="min-h-4 text-xs text-neutral-500" data-testid="save-status" data-status={saveStatus ?? ""}>
+        <p className="min-h-4 text-xs text-muted" data-testid="save-status" data-status={saveStatus ?? ""}>
           {saveStatus === "saving" && "Saving…"}
           {saveStatus === "saved" && "Saved to your history."}
           {saveStatus === "failed" && "Couldn't save this solve."}
           {user === null && (
             <>
-              Solves stay in this browser. <Link className="underline" href="/login?next=/solo">Sign in</Link> to keep them.
+              Solves stay in this browser. <Link className="link" href="/login?next=/solo">Sign in</Link> to keep them.
             </>
           )}
         </p>
-        <p className="text-xs text-neutral-500">
-          Esc resets · <kbd>?</kbd> keys · <kbd>`</kbd> perf overlay · <Link className="underline" href="/settings">Settings</Link>
+        <p className="text-xs text-muted">
+          Esc resets · <kbd>?</kbd> keys · <kbd>`</kbd> perf overlay · <Link className="link" href="/settings">Settings</Link>
         </p>
       </section>
       <SessionStats times={times} onClear={clear} />

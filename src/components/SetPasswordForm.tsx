@@ -5,8 +5,8 @@
 import { useState } from "react";
 import { MIN_PASSWORD, passwordProblem } from "@/lib/password";
 import { createClient } from "@/lib/supabase/client";
+import { btn, input } from "@/components/ui";
 
-const input = "rounded border border-neutral-500/40 bg-transparent px-3 py-2";
 
 export function SetPasswordForm({ submitLabel, onSaved }: { submitLabel: string; onSaved: () => void }) {
   const [password, setPassword] = useState("");
@@ -43,10 +43,10 @@ export function SetPasswordForm({ submitLabel, onSaved }: { submitLabel: string;
       <input type="password" autoComplete="new-password" placeholder="Confirm new password" aria-label="Confirm new password"
         value={password2} onChange={(e) => setPassword2(e.target.value)} className={input} />
       <button type="submit" disabled={busy} data-testid="password-submit"
-        className="self-start rounded bg-neutral-900 px-4 py-2 text-white disabled:opacity-60 dark:bg-white dark:text-black">
+        className={btn("primary", "md", "self-start")}>
         {busy ? "Saving…" : submitLabel}
       </button>
-      {error && <p className="text-sm text-red-500" data-testid="password-error">{error}</p>}
+      {error && <p className="text-sm text-danger" data-testid="password-error">{error}</p>}
     </form>
   );
 }

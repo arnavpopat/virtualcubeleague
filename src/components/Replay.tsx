@@ -9,6 +9,7 @@ import { formatTime } from "@/lib/format";
 import { countAt, duration, stateAfter } from "@/lib/replay/timeline";
 import type { Settings } from "@/lib/settings";
 import { CubeRenderer } from "@/renderer/CubeRenderer";
+import { btn, pill } from "@/components/ui";
 
 export interface ReplayPlayer {
   label: string;
@@ -117,7 +118,7 @@ export function Replay({ scramble, players, settings }: { scramble: string; play
           const last = p.moves.length ? Math.round(p.moves[p.moves.length - 1].t) : 0;
           return (
             <div key={i} className="flex flex-col items-center gap-2">
-              <span className="text-sm text-neutral-500">{p.label}</span>
+              <span className="text-sm text-muted">{p.label}</span>
               <canvas ref={(el) => { canvases.current[i] = el; }} className="aspect-square w-full max-w-[320px]" aria-label={`${p.label}'s cube`} />
               <span className="font-mono text-2xl tabular-nums" data-testid={`replay-time-${i}`}>
                 {p.dnf ? "DNF" : formatTime(Math.max(0, Math.min(Math.round(t), last)))}
@@ -129,20 +130,20 @@ export function Replay({ scramble, players, settings }: { scramble: string; play
       <div className="flex flex-wrap items-center justify-center gap-3 text-sm">
         <button
           onClick={playing ? pause : play} data-testid="replay-play"
-          className="w-20 rounded border border-neutral-500/40 px-3 py-1.5"
+          className={btn("secondary", "sm", "w-24")}
         >
           {playing ? "Pause" : t >= end ? "Replay" : "Play"}
         </button>
         <input
           type="range" min={-LEAD_IN_MS} max={end} step={10} value={Math.round(t)} aria-label="Replay position"
           onChange={(e) => { pause(); seek(Number(e.target.value)); }}
-          className="w-56"
+          className="w-56 accent-[var(--accent)]"
         />
         <div className="flex gap-1" role="group" aria-label="Playback speed">
           {RATES.map((r) => (
             <button
               key={r} onClick={() => changeRate(r)} aria-pressed={rate === r}
-              className={`rounded px-2 py-1 ${rate === r ? "bg-neutral-900 text-white dark:bg-white dark:text-black" : "border border-neutral-500/30"}`}
+              className={pill(rate === r, "px-3 py-1")}
             >
               {r}×
             </button>

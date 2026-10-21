@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { formatTime } from "@/lib/format";
 import { headline, loadSharedResult } from "@/lib/share";
+import { Crown } from "@/components/icons";
+import { btn } from "@/components/ui";
 
 type Params = Promise<{ match: string; username: string }>;
 
@@ -22,16 +24,16 @@ export default async function SharePage({ params }: { params: Params }) {
   const delta = Math.round(r.ratingAfter) - Math.round(r.ratingBefore);
   return (
     <div className="mx-auto flex max-w-xl flex-col items-center gap-6 px-4 py-20 text-center" data-testid="share">
-      <p className="text-sm text-neutral-500">Ranked match</p>
-      <h1 className="text-3xl font-semibold">{headline(r)}</h1>
+      <p className="text-sm text-muted">Ranked match</p>
+      <h1 className="text-3xl">{headline(r)}</h1>
       <p className="font-mono text-6xl tabular-nums">{r.timeMs != null ? formatTime(r.timeMs) : "DNF"}</p>
       <p className="font-mono">
         {Math.round(r.ratingBefore)} → {Math.round(r.ratingAfter)}{" "}
-        <span className={delta >= 0 ? "text-green-500" : "text-red-500"}>({delta >= 0 ? `+${delta}` : `−${-delta}`})</span>
+        <span className={delta >= 0 ? "text-success" : "text-danger"}>({delta >= 0 ? `+${delta}` : `−${-delta}`})</span>
       </p>
-      <p className="text-sm text-neutral-500">vs a {Math.round(r.opponentRating)}-rated opponent, same scramble</p>
-      <Link href="/" className="rounded-lg bg-neutral-900 px-6 py-3 font-semibold text-white dark:bg-white dark:text-black">
-        Play on VirtualCubeLeague
+      <p className="text-sm text-muted">vs a {Math.round(r.opponentRating)}-rated opponent, same scramble</p>
+      <Link href="/" className={btn("ranked", "lg")}>
+        <Crown />Play on VirtualCubeLeague
       </Link>
     </div>
   );

@@ -65,7 +65,7 @@ export function ResultToasts() {
         <Link
           key={t.id}
           href={t.match_id ? `/ranked/m/${t.match_id}` : "/ranked"}
-          className="rounded-lg border border-neutral-500/30 bg-[var(--background)] px-4 py-3 text-sm shadow-lg"
+          className="rounded-xl border border-line bg-surface px-4 py-3 text-sm shadow-lg transition-transform hover:-translate-y-0.5 active:translate-y-0"
         >
           Ranked match resolved: <strong>{t.outcome ?? "result"}</strong> <RatingDelta before={t.before} after={t.after} />
         </Link>

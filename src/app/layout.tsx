@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Geist, Geist_Mono } from "next/font/google";
+import { CubeMark } from "@/components/icons";
+import { NavLinks } from "@/components/NavLinks";
 import { ResultToasts } from "@/components/ResultToasts";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { THEME_BOOT } from "@/lib/themeBoot";
@@ -36,21 +38,22 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
       </head>
       <body className={`${geistSans.variable} ${geistMono.variable} min-h-screen antialiased`}>
-        <header className="border-b border-neutral-500/20">
-          <nav className="mx-auto flex max-w-6xl items-center gap-6 px-4 py-3 text-sm">
-            <Link href="/" className="font-semibold">VirtualCubeLeague</Link>
-            <Link href="/ranked">Ranked</Link>
-            <Link href="/solo">Solo</Link>
-            <Link href="/leaderboard">Leaderboard</Link>
-            <Link href="/settings">Settings</Link>
+        <header className="sticky top-0 z-30 border-b border-line bg-bg/85 backdrop-blur-md">
+          <nav className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4 text-sm">
+            <Link href="/" className="mr-2 flex shrink-0 items-center gap-2 font-semibold tracking-tight transition-opacity active:opacity-70">
+              <CubeMark />
+              <span className="hidden sm:inline">VirtualCubeLeague</span>
+            </Link>
+            <NavLinks />
             <UserMenu />
             <ThemeToggle />
           </nav>
         </header>
         <main>{children}</main>
-        <footer className="mx-auto flex max-w-6xl gap-4 px-4 py-8 text-xs text-neutral-500">
-          <Link href="/privacy">Privacy</Link>
-          <Link href="/terms">Terms</Link>
+        <footer className="mx-auto mt-16 flex max-w-6xl items-center gap-5 border-t border-line px-4 py-8 text-xs text-muted">
+          <span>© VirtualCubeLeague</span>
+          <Link href="/privacy" className="hover:text-fg">Privacy</Link>
+          <Link href="/terms" className="hover:text-fg">Terms</Link>
         </footer>
         <ResultToasts />
       </body>

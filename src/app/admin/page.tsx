@@ -24,20 +24,20 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-10">
       <header className="flex flex-wrap items-baseline justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Flagged solves</h1>
-        <Link className="text-sm underline" href={all ? "/admin" : "/admin?all=1"}>
+        <h1 className="text-2xl">Flagged solves</h1>
+        <Link className="text-sm link" href={all ? "/admin" : "/admin?all=1"}>
           {all ? "Suspicious only" : "Show all flags (incl. timeouts, forfeits)"}
         </Link>
       </header>
-      <p className="text-sm text-neutral-500">
+      <p className="text-sm text-muted">
         Flags never block a solve; they mark it for review here. Latest 100.
       </p>
       {!solves?.length ? (
-        <p className="py-10 text-center text-neutral-500" data-testid="admin-empty">Nothing flagged.</p>
+        <p className="py-10 text-center text-muted" data-testid="admin-empty">Nothing flagged.</p>
       ) : (
         <table className="w-full text-sm tabular-nums" data-testid="admin-solves">
           <thead>
-            <tr className="text-left text-neutral-500">
+            <tr className="text-left text-muted">
               <th className="py-2 font-normal">When</th>
               <th className="font-normal">Player</th>
               <th className="font-normal">Mode</th>
@@ -49,8 +49,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </thead>
           <tbody>
             {solves.map((s) => (
-              <tr key={s.id} className="border-t border-neutral-500/20">
-                <td className="py-2"><Link className="underline" href={`/admin/solves/${s.id}`}>{new Date(s.created_at).toLocaleString()}</Link></td>
+              <tr key={s.id} className="border-t border-line">
+                <td className="py-2"><Link className="link" href={`/admin/solves/${s.id}`}>{new Date(s.created_at).toLocaleString()}</Link></td>
                 <td className="font-mono">{s.profiles?.username ?? "–"}</td>
                 <td>{s.mode}</td>
                 <td className="text-right font-mono">{s.dnf || s.time_ms === null ? "DNF" : formatTime(s.time_ms)}</td>
@@ -60,7 +60,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
                   <span className="flex flex-wrap gap-1">
                     {s.flags.map((f) => (
                       <span key={f} title={FLAG_INFO[f]?.label ?? f}
-                        className={`rounded border px-1.5 py-0.5 font-mono text-xs ${FLAG_INFO[f]?.suspicious ? "border-red-500/50 text-red-500" : "border-neutral-500/40 text-neutral-500"}`}>
+                        className={`rounded border px-1.5 py-0.5 font-mono text-xs ${FLAG_INFO[f]?.suspicious ? "border-danger/40 text-danger" : "border-line-strong text-muted"}`}>
                         {f}
                       </span>
                     ))}

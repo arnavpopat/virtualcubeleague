@@ -9,6 +9,8 @@ import { effectiveRd, isProvisional } from "@/lib/rating";
 import type { MatchRow } from "@/lib/ranked/data";
 import { enqueueRanked } from "@/lib/ranked/enqueue";
 import { useHydrated } from "@/lib/useHydrated";
+import { Crown } from "@/components/icons";
+import { btn } from "@/components/ui";
 
 interface Props {
   userId: string;
@@ -50,34 +52,35 @@ export function RankedClient({ userId, profile, matches }: Props) {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-10 px-4 py-10">
       <section className="flex flex-col items-center gap-4 text-center">
-        <div className="font-mono text-sm text-neutral-500">
+        <div className="font-mono text-sm text-muted">
           {profile.username} · {Math.round(profile.rating)} ±{rd}
           {isProvisional(profile.rd, profile.rating_updated_at) && " · provisional"}
         </div>
         <button
           onClick={play} disabled={busy || !hydrated} data-testid="play-ranked"
-          className="rounded-lg bg-neutral-900 px-10 py-4 text-lg font-semibold text-white disabled:opacity-60 dark:bg-white dark:text-black"
+          className={btn("ranked", "xl", "min-w-64")}
         >
+          <Crown size={20} />
           {busy ? "Finding a match…" : unfinished ? "Continue your match" : "Play ranked"}
         </button>
-        <p className="max-w-md text-sm text-neutral-500">
+        <p className="max-w-md text-sm text-muted">
           One solve, same scramble as your opponent. They may have already played it, or will play it later.
         </p>
-        {error && <p className="text-sm text-red-500">{error}</p>}
+        {error && <p className="text-sm text-danger">{error}</p>}
       </section>
 
       <CreateRoom />
 
       {waiting.length > 0 && (
         <section className="flex flex-col gap-2">
-          <h2 className="text-lg font-semibold">Waiting for results</h2>
+          <h2 className="text-lg">Waiting for results</h2>
           <ul className="text-sm" data-testid="waiting">
             {waiting.map((m) => (
-              <li key={m.id} className="flex justify-between border-b border-neutral-500/20 py-2">
-                <Link className="underline" href={`/ranked/m/${m.id}`}>
+              <li key={m.id} className="flex justify-between border-b border-line py-2">
+                <Link className="link" href={`/ranked/m/${m.id}`}>
                   {m.opponent?.username ? `vs ${m.opponent.username}` : "Waiting for an opponent"}
                 </Link>
-                <span className="text-neutral-500">{m.status === "open" ? "not claimed yet" : "opponent still to play"}</span>
+                <span className="text-muted">{m.status === "open" ? "not claimed yet" : "opponent still to play"}</span>
               </li>
             ))}
           </ul>
@@ -85,14 +88,14 @@ export function RankedClient({ userId, profile, matches }: Props) {
       )}
 
       <section className="flex flex-col gap-2">
-        <h2 className="text-lg font-semibold">Recent matches</h2>
+        <h2 className="text-lg">Recent matches</h2>
         {done.length === 0 ? (
-          <p className="text-sm text-neutral-500">No finished matches yet.</p>
+          <p className="text-sm text-muted">No finished matches yet.</p>
         ) : (
           <ul className="text-sm" data-testid="recent">
             {done.map((m) => (
-              <li key={m.id} className="grid grid-cols-[1fr_auto_auto] gap-4 border-b border-neutral-500/20 py-2">
-                <Link className="underline" href={`/ranked/m/${m.id}`}>
+              <li key={m.id} className="grid grid-cols-[1fr_auto_auto] gap-4 border-b border-line py-2">
+                <Link className="link" href={`/ranked/m/${m.id}`}>
                   {m.status === "resolved" ? `vs ${m.opponent?.username ?? "?"}` : m.status === "bye" ? "Bye (unclaimed)" : "Cancelled"}
                 </Link>
                 <span className="font-mono">
