@@ -1,0 +1,119 @@
+import type { Metadata } from "next";
+import { notFound, redirect } from "next/navigation";
+import { formatTime } from "@/lib/format";
+import { effectiveRd, isProvisional } from "@/lib/rating";
+import { createClient } from "@/lib/supabase/server";
+import { USERNAME_RE } from "@/lib/username";
+
+type Params = Promise<{ username: string }>;
+
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  const { username } = await params;
+  return { title: `${username} · VirtualCubeLeague` };
+}
+
+export default async function ProfilePage({ params }: { params: Params }) {
+  const { username } = await params;
+  if (!USERNAME_RE.test(username)) notFound();
+
+  const supabase = await createClient();
+  // Usernames are unique case-insensitively; "_" is a LIKE wildcard, so escape it.
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("id, username, rating, rd, rating_updated_at, wins, losses, draws, best_single_ms, created_at")
+    .ilike("username", username.replace(/_/g, "\\_"))
+    .maybeSingle();
+  if (!profile?.username) notFound();
+  if (profile.username !== username) redirect(`/u/${profile.username}`);
+
+  const { data: { user } } = await supabase.auth.getUser();
+  const isMe = user?.id === profile.id;
+
+  const [{ data: history }, { data: solos }] = await Promise.all([
+    supabase
+      .from("rating_history")
+      .select("id, outcome, rating_before, rating_after, created_at")
+      .eq("user_id", profile.id)
+      .order("created_at", { ascending: false })
+      .limit(20),
+    // Solo history is private: RLS only returns the viewer's own solves.
+    isMe
+      ? supabase
+          .from("solves")
+          .select("id, time_ms, qtm, tps, scramble, created_at")
+          .eq("user_id", profile.id)
+          .eq("mode", "solo")
+          .order("created_at", { ascending: false })
+          .limit(50)
+      : Promise.resolve({ data: null }),
+  ]);
+
+  const provisional = isProvisional(profile.rd, profile.rating_updated_at);
+  const rd = Math.round(effectiveRd(profile.rd, profile.rating_updated_at));
+
+  return (
+    <div className="mx-auto flex max-w-3xl flex-col gap-10 px-4 py-10">
+      <header className="flex flex-col gap-2">
+        <h1 className="font-mono text-3xl font-semibold" data-testid="profile-name">{profile.username}</h1>
+        <p className="text-sm text-neutral-500">Joined {new Date(profile.created_at).toLocaleDateString()}</p>
+      </header>
+
+      <section className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <Stat label="Rating" value={`${Math.round(profile.rating)} ±${rd}`} note={provisional ? "Provisional" : undefined} />
+        <Stat label="Record" value={`${profile.wins}–${profile.losses}–${profile.draws}`} note="W–L–D" />
+        <Stat label="Best single" value={profile.best_single_ms != null ? formatTime(profile.best_single_ms) : "–"} note="ranked & live" />
+        <Stat label="Matches" value={String(profile.wins + profile.losses + profile.draws)} />
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-semibold">Recent ranked matches</h2>
+        {history && history.length > 0 ? (
+          <ul className="font-mono text-sm">
+            {history.map((h) => {
+              const delta = Math.round(h.rating_after) - Math.round(h.rating_before);
+              return (
+                <li key={h.id} className="flex justify-between border-b border-neutral-500/20 py-1">
+                  <span>{h.outcome ?? "–"}</span>
+                  <span className={delta >= 0 ? "text-green-500" : "text-red-500"}>{delta >= 0 ? `+${delta}` : `−${-delta}`}</span>
+                  <span className="text-neutral-500">{new Date(h.created_at).toLocaleDateString()}</span>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="text-sm text-neutral-500">No ranked matches yet.</p>
+        )}
+      </section>
+
+      {isMe && (
+        <section className="flex flex-col gap-3" data-testid="solo-history">
+          <h2 className="text-lg font-semibold">Your solo history</h2>
+          <p className="text-xs text-neutral-500">Only you can see this.</p>
+          {solos && solos.length > 0 ? (
+            <ul className="font-mono text-sm">
+              {solos.map((s) => (
+                <li key={s.id} className="flex justify-between border-b border-neutral-500/20 py-1">
+                  <span>{s.time_ms != null ? formatTime(s.time_ms) : "DNF"}</span>
+                  <span className="text-neutral-500">{s.qtm} qtm · {(s.tps ?? 0).toFixed(2)} tps</span>
+                  <span className="text-neutral-500">{new Date(s.created_at).toLocaleDateString()}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-neutral-500">No saved solo solves yet. Solve on the Solo page while signed in.</p>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
+
+function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
+  return (
+    <div className="rounded border border-neutral-500/20 px-4 py-3">
+      <div className="text-xs text-neutral-500">{label}</div>
+      <div className="font-mono text-xl">{value}</div>
+      {note && <div className="text-xs text-neutral-500">{note}</div>}
+    </div>
+  );
+}

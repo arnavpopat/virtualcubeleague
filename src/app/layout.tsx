@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Geist, Geist_Mono } from "next/font/google";
+import { UserMenu } from "@/components/UserMenu";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -31,6 +32,7 @@ export default function RootLayout({
             <Link href="/" className="font-semibold">VirtualCubeLeague</Link>
             <Link href="/solo">Solo</Link>
             <Link href="/settings">Settings</Link>
+            <UserMenu />
           </nav>
         </header>
         <main>{children}</main>

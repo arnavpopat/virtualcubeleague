@@ -43,7 +43,8 @@ Ask before deviating from the stack or spec.
   solved.
 
 ## Phase 3 — Auth + profiles
-- Magic link + Google via Supabase Auth; `@supabase/ssr` middleware.
+- Magic link via Supabase Auth; `@supabase/ssr` middleware. (Google deferred:
+  add the provider in the dashboard later, no code change needed beyond a button.)
 - Username claim flow on first login.
 - `/u/[username]` profile page (static parts; rating graph in phase 5).
 - `/api/solo/submit` with verification; solo history on profile.

@@ -1,4 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
+import { loadEnvConfig } from "@next/env";
+
+// Tests that talk to Supabase (auth.spec.ts) read keys from .env.local, like the app does.
+loadEnvConfig(process.cwd());
 
 export default defineConfig({
   testDir: "tests/e2e",

@@ -70,9 +70,25 @@ body: {
 }
 ```
 
-### `POST /api/solo/submit`
-Same verification, then `rpc solo_submit(user_id, scramble, ...)` (service
-role only). Only when signed in; anonymous solo solves stay client-side.
+### `GET /api/solo/scramble`
+Signed in only. Returns `{ scramble, token }`: a random-state scramble from
+cubing.js (server-side) and an HMAC token binding it to the user and issue
+time (`src/lib/solo/token.ts`, keyed from the service role key, 24h expiry).
+
+### `POST /api/solo/submit`  `{ scramble, token, moves, inspection_ms }`
+Signed in only. Rejects tokens this server didn't issue to this user (`400`)
+and scrambles the user already submitted (`409`), runs `verify()` (`422` on
+failure, or if the solve took longer than the time since the scramble was
+issued), then `rpc solo_submit(user_id, scramble, ...)` with the service role.
+Anonymous solo solves (random-move scrambles) stay in the browser.
+
+### Auth routes
+- `GET /auth/callback?code=…&next=…`: magic-link landing (PKCE).
+- `GET /auth/confirm?token_hash=…&type=magiclink&next=…`: token-hash sign-in
+  (works across devices; e2e tests use it with admin-generated links).
+- `POST /auth/signout`.
+Both sign-in routes send users without a username to `/onboarding`. `next` is
+restricted to same-site paths (`src/lib/redirect.ts`).
 
 ### `POST /api/room/start`  `{ code }`
 Asserts caller is a room member → `rpc room_start_round` → broadcast

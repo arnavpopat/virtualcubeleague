@@ -5,13 +5,19 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { SolveSurface, type SolveSurfaceHandle } from "@/components/SolveSurface";
 import { SessionStats } from "@/components/SessionStats";
 import { verify } from "@/engine";
-import { type Settings, DEFAULT_SETTINGS, loadSettings } from "@/lib/settings";
+import { formatTime } from "@/lib/format";
 import { randomMoveScramble } from "@/lib/solo/scramble";
 import type { SoloSolve } from "@/lib/solo/stats";
-import { formatTime } from "@/lib/format";
 import type { SolvePhase, SolveResult } from "@/lib/solve/session";
+import { useSettings } from "@/lib/useSettings";
+import { useUser } from "@/lib/useUser";
 
 const TIMES_KEY = "vcl.solo.session";
+
+interface ServerScramble {
+  scramble: string;
+  token: string;
+}
 
 function loadTimes(): SoloSolve[] {
   try {
@@ -30,32 +36,63 @@ function saveTimes(times: SoloSolve[]) {
   }
 }
 
+async function fetchScramble(): Promise<ServerScramble | null> {
+  try {
+    const res = await fetch("/api/solo/scramble", { cache: "no-store" });
+    return res.ok ? ((await res.json()) as ServerScramble) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function SoloClient() {
   const surface = useRef<SolveSurfaceHandle>(null);
-  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const { settings } = useSettings();
+  const user = useUser();
   const [phase, setPhase] = useState<SolvePhase>("idle");
   const [scramble, setScramble] = useState("");
   const [times, setTimes] = useState<SoloSolve[]>([]);
   const [last, setLast] = useState<SoloSolve | null>(null);
+  const [saveStatus, setSaveStatus] = useState<"saving" | "saved" | "failed" | null>(null);
+
+  // Signed in: random-state scrambles from the server, prefetched one ahead.
+  const prefetched = useRef<Promise<ServerScramble | null> | null>(null);
+  const tokens = useRef(new Map<string, string>());
+  const starting = useRef(false);
 
   useEffect(() => {
-    setSettings(loadSettings());
     setTimes(loadTimes());
   }, []);
 
-  const newSolve = useCallback(() => {
-    const s = randomMoveScramble();
+  useEffect(() => {
+    prefetched.current = user ? fetchScramble() : null;
+  }, [user]);
+
+  const newSolve = useCallback(async () => {
+    if (starting.current) return;
+    starting.current = true;
+    let s = randomMoveScramble();
+    if (user) {
+      const got = (await prefetched.current) ?? (await fetchScramble());
+      prefetched.current = fetchScramble();
+      if (got) {
+        s = got.scramble;
+        tokens.current.set(got.scramble, got.token);
+      }
+    }
     setScramble(s);
     setLast(null);
+    setSaveStatus(null);
     surface.current?.start(s);
-  }, []);
+    starting.current = false;
+  }, [user]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLElement && ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) return;
       if (e.code === "Space") {
         e.preventDefault();
-        if (!e.repeat && (phase === "idle" || phase === "done")) newSolve();
+        if (!e.repeat && (phase === "idle" || phase === "done")) void newSolve();
       } else if (e.code === "Escape") {
         surface.current?.reset();
         setScramble("");
@@ -65,7 +102,7 @@ export function SoloClient() {
     return () => window.removeEventListener("keydown", onKey);
   }, [phase, newSolve]);
 
-  const onFinish = useCallback((r: SolveResult) => {
+  const onFinish = useCallback(async (r: SolveResult) => {
     // Same computation the server uses; the client time is display-only.
     const v = r.dnf ? null : verify(r.scramble, r.log);
     const solve: SoloSolve = {
@@ -81,6 +118,17 @@ export function SoloClient() {
       saveTimes(next);
       return next;
     });
+
+    const token = tokens.current.get(r.scramble);
+    if (!v?.ok || !token) return; // anonymous, random-move or DNF: stays local
+    tokens.current.delete(r.scramble);
+    setSaveStatus("saving");
+    const res = await fetch("/api/solo/submit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ scramble: r.scramble, token, moves: r.log, inspection_ms: r.inspection_ms }),
+    }).catch(() => null);
+    setSaveStatus(res?.ok ? "saved" : "failed");
   }, []);
 
   const clear = () => {
@@ -101,6 +149,16 @@ export function SoloClient() {
             (last?.time != null
               ? `${formatTime(last.time)} · ${last.qtm} QTM · ${last.tps.toFixed(2)} TPS. Space for the next one.`
               : "DNF. Space for the next one.")}
+        </p>
+        <p className="min-h-4 text-xs text-neutral-500" data-testid="save-status" data-status={saveStatus ?? ""}>
+          {saveStatus === "saving" && "Saving…"}
+          {saveStatus === "saved" && "Saved to your history."}
+          {saveStatus === "failed" && "Couldn't save this solve."}
+          {user === null && (
+            <>
+              Solves stay in this browser. <Link className="underline" href="/login?next=/solo">Sign in</Link> to keep them.
+            </>
+          )}
         </p>
         <p className="text-xs text-neutral-500">
           Esc resets · <kbd>`</kbd> perf overlay · <Link className="underline" href="/settings">Settings</Link>

@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { ALL_MOVES, DEFAULT_KEYMAP } from "@/engine";
-import { DEFAULT_SETTINGS, type Settings, keymapOf, loadSettings, saveSettings } from "@/lib/settings";
+import { keymapOf } from "@/lib/settings";
+import { useSettings } from "@/lib/useSettings";
 import { DEFAULT_COLORS, MAX_ANIMATION_MS } from "@/renderer/constants";
 import { KeyLabel } from "@/components/KeyLabel";
 
@@ -11,20 +12,9 @@ const FACE_NAMES = ["U (top)", "R (right)", "F (front)", "D (bottom)", "L (left)
 const RESERVED = new Set(["Space", "Escape", "Backquote", "Tab", "Enter"]);
 
 export function SettingsClient() {
-  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const { settings, update, loaded } = useSettings();
   const [capturing, setCapturing] = useState(false);
   const [captureMove, setCaptureMove] = useState("R");
-  const [loaded, setLoaded] = useState(false);
-
-  useEffect(() => {
-    setSettings(loadSettings());
-    setLoaded(true);
-  }, []);
-
-  const update = (next: Settings) => {
-    setSettings(next);
-    saveSettings(next);
-  };
 
   const keymap = { ...keymapOf(settings) };
   const setKeymap = (km: Record<string, string>) => update({ ...settings, keymap: km });
@@ -48,7 +38,7 @@ export function SettingsClient() {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-10 px-4 py-8">
       <h1 className="text-2xl font-semibold">Settings</h1>
-      <p className="text-sm text-neutral-500">Saved in this browser. Signed-in accounts will sync them later.</p>
+      <p className="text-sm text-neutral-500">Saved in this browser, and to your account when you&apos;re signed in.</p>
 
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">Animation</h2>
