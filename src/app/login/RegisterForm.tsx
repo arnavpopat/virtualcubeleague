@@ -134,7 +134,11 @@ export function RegisterForm({ next, confirmEmail }: { next: string; confirmEmai
       </button>
       {slow && <p className="text-sm text-neutral-500" data-testid="register-slow">Still working: sending your confirmation email…</p>}
       {error && <p className="text-sm text-red-500" data-testid="register-error">{error}</p>}
-      {confirmEmail && <p className="text-xs text-neutral-500">We&apos;ll email you a link to confirm the address.</p>}
+      <p className="text-xs text-neutral-500">
+        {confirmEmail && "We'll email you a link to confirm the address. "}
+        By creating an account you agree to the <a className="underline" href="/terms">Terms</a> and{" "}
+        <a className="underline" href="/privacy">Privacy Policy</a>.
+      </p>
     </form>
   );
 }
