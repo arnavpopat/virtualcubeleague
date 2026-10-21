@@ -6,7 +6,7 @@ do $$ begin create role authenticated nologin;      exception when duplicate_obj
 do $$ begin create role service_role nologin bypassrls; exception when duplicate_object then null; end $$;
 create schema auth;
 create table auth.users (id uuid primary key, is_anonymous boolean default false,
-  raw_user_meta_data jsonb not null default '{}'::jsonb);
+  raw_user_meta_data jsonb not null default '{}'::jsonb, encrypted_password text);
 create function auth.uid() returns uuid language sql stable as
   $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 grant usage on schema auth to anon, authenticated, service_role;

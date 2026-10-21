@@ -182,6 +182,14 @@ end $$;
 create trigger on_auth_user_created after insert on auth.users
   for each row execute function handle_new_user();
 
+-- Client RPC: does the signed-in account have a password? (Google sign-ups don't,
+-- until they set one.) Reads auth.users, which clients can't; answers only for
+-- the caller.
+create or replace function has_password() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce(u.encrypted_password, '') <> '' from auth.users u where u.id = auth.uid();
+$$;
+
 -- Client RPC (anon too): is this username free and valid? For the register form.
 -- Usernames are public already (profiles is world-readable), so this leaks nothing.
 create or replace function username_available(p_username text) returns boolean
@@ -867,6 +875,7 @@ grant execute on function ranked_enqueue(puzzle_t), match_start(uuid),
 grant execute on function is_room_member(uuid), is_room_member_code(text) to anon, authenticated;
 -- Register form (signed out)
 grant execute on function username_available(text) to anon, authenticated;
+grant execute on function has_password() to authenticated;
 -- Used by the leaderboard views (security_invoker), so the querying role needs it
 grant execute on function effective_rd(double precision, timestamptz) to anon, authenticated;
 -- Server only (route handlers with the service role key)

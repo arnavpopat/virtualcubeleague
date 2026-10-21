@@ -2,6 +2,7 @@
 // forgot password. Accounts are made with the admin API (the database trigger still
 // sets the username from sign-up metadata) and the register submit is intercepted,
 // so no real emails are sent (the built-in mailer allows only a few per hour).
+import { execFileSync } from "node:child_process";
 import { type Page, expect, test } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 
@@ -23,6 +24,16 @@ async function account(tag: string, opts: { username?: string; confirmed?: boole
   if (error) throw error;
   created.push(data.user.id);
   return { email, id: data.user.id };
+}
+
+/**
+ * Make a throwaway user look like a Google sign-up: no stored password. Accounts made
+ * via the admin API or sign-in links get a hidden random password, so clear it with
+ * the linked Supabase CLI (local e2e only; this test user is deleted afterwards).
+ */
+function makePasswordless(userId: string) {
+  if (!/^[0-9a-f-]{36}$/.test(userId)) throw new Error("bad id");
+  execFileSync("supabase", ["db", "query", "--linked", `update auth.users set encrypted_password = '' where id = '${userId}'`], { stdio: "ignore" });
 }
 
 async function signIn(page: Page, email: string, password = PASSWORD) {
@@ -174,27 +185,74 @@ test("forgot password: reset link → new password → sign in with it", async (
 });
 
 test("settings: a passwordless account (like Google sign-up) can set a password and then use it", async ({ page }) => {
-  // No password, signed in by link, the same situation as a Google-only account.
+  // No stored password: the same situation as a Google-only account.
   const email = `e2e-pw-${run}-nopw@vcl-e2e.test`;
   const username = `pwnopw_${run}`.slice(0, 20);
   const { data, error } = await admin.auth.admin.createUser({ email, email_confirm: true, user_metadata: { username } });
   if (error) throw error;
   created.push(data.user.id);
+  makePasswordless(data.user.id);
   const { data: link } = await admin.auth.admin.generateLink({ type: "magiclink", email });
   await page.goto(`/auth/confirm?token_hash=${link!.properties!.hashed_token}&type=magiclink&next=/settings`);
   await page.waitForURL("**/settings");
 
+  await expect(page.getByTestId("password-heading")).toHaveText("Set a password");
   const form = page.getByTestId("password-form");
+  await expect(form.getByTestId("password-submit")).toHaveText("Set password");
   await form.getByLabel("New password", { exact: true }).fill("set-later-pass-3");
   await form.getByLabel("Confirm new password").fill("set-later-pass-4");
   await form.getByRole("button").click();
   await expect(form.getByTestId("password-error")).toHaveText("Passwords don't match.");
   await form.getByLabel("Confirm new password").fill("set-later-pass-3");
   await form.getByRole("button").click();
-  await expect(form.getByTestId("password-saved")).toContainText(email);
+  await expect(page.getByTestId("password-saved")).toContainText(email);
+  await expect(page.getByTestId("password-heading")).toHaveText("Change password");
 
   await page.context().clearCookies();
   await signIn(page, email, "set-later-pass-3");
   await page.waitForURL("**/ranked");
   await expect(page.getByTestId("me")).toHaveText(username);
+});
+
+test("onboarding: an account without a password gets an optional set-password step (skip or set)", async ({ browser }) => {
+  for (const choice of ["skip", "set"] as const) {
+    // No password and no username: what a brand-new Google sign-up looks like.
+    const email = `e2e-pw-${run}-onb${choice}@vcl-e2e.test`;
+    const { data, error } = await admin.auth.admin.createUser({ email, email_confirm: true });
+    if (error) throw error;
+    created.push(data.user.id);
+    makePasswordless(data.user.id);
+    const { data: link } = await admin.auth.admin.generateLink({ type: "magiclink", email });
+    const page = await (await browser.newContext()).newPage();
+    await page.goto(`/auth/confirm?token_hash=${link!.properties!.hashed_token}&type=magiclink&next=/me`);
+    await page.waitForURL(/\/onboarding\?next=/);
+    const username = `pwonb${choice}_${run}`.slice(0, 20);
+    await page.getByPlaceholder("username").fill(username);
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.waitForURL(/\/onboarding\/password\?next=/);
+
+    if (choice === "skip") {
+      await page.getByTestId("skip-password").click();
+    } else {
+      await page.getByLabel("New password", { exact: true }).fill("onboard-pass-5");
+      await page.getByLabel("Confirm new password").fill("onboard-pass-5");
+      await page.getByTestId("password-submit").click();
+    }
+    await page.waitForURL(`**/u/${username}`);
+
+    // Settings now reflects whether a password exists.
+    await page.goto("/settings");
+    await expect(page.getByTestId("password-heading")).toHaveText(choice === "set" ? "Change password" : "Set a password");
+    await page.context().close();
+  }
+});
+
+test("onboarding: accounts that already have a password skip the password step", async ({ page }) => {
+  const { email } = await account("haspw"); // has a password, no username
+  await signIn(page, email);
+  await page.waitForURL(/\/onboarding\?next=/);
+  const username = `pwhas_${run}`.slice(0, 20);
+  await page.getByPlaceholder("username").fill(username);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.waitForURL("**/ranked");
 });
