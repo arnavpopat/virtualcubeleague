@@ -66,8 +66,9 @@ export class CubeRenderer {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setClearColor(0x000000, 0);
 
-    // Front view, centered: straight in front of F, raised ~30° so U is visible. L and R are hidden.
-    this.camera.position.set(0, 7.4, 12.8);
+    // Straight in front of F, raised 45°: exactly between the F and U faces, so both
+    // show at the same size. L and R are hidden.
+    this.camera.position.set(0, 11, 11);
     this.camera.lookAt(0, 0, 0);
     this.scene.add(this.root, this.pivot);
 
