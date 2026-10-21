@@ -80,7 +80,7 @@ export class CubeRenderer {
       (c) => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }),
     );
 
-    const stickerGeometry = new THREE.PlaneGeometry(0.9, 0.9);
+    const stickerGeometry = new THREE.PlaneGeometry(0.88, 0.88);
     const outlineGeometry = new THREE.EdgesGeometry(stickerGeometry);
     const forward = new THREE.Vector3(0, 0, 1);
     for (let i = 0; i < 54; i++) {
