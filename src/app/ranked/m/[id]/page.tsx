@@ -27,7 +27,6 @@ export default async function MatchPage({ params }: { params: Promise<{ id: stri
 
   return (
     <MatchClient
-      key={`${match.status}-${match.my_finished_at ?? ""}`}
       userId={user.id}
       match={match}
       mine={view(user.id)}

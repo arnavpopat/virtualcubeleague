@@ -37,7 +37,7 @@ export function MatchClient({ userId, match, mine, theirs }: Props) {
   const surface = useRef<SolveSurfaceHandle>(null);
   const [participantId, setParticipantId] = useState<string | null>(match.my_participant_id);
   const [phase, setPhase] = useState<SolvePhase>("idle");
-  const [stage, setStage] = useState<"ready" | "starting" | "solving" | "submitting" | "error">("ready");
+  const [stage, setStage] = useState<"ready" | "starting" | "solving" | "submitting" | "submitted" | "error">("ready");
   const [submitted, setSubmitted] = useState<SubmitResponse | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [scramble, setScramble] = useState("");
@@ -51,8 +51,10 @@ export function MatchClient({ userId, match, mine, theirs }: Props) {
     const res = await submitWithRetry(p);
     if (res.status >= 200 && res.status < 300) {
       setSubmitted(res);
+      setStage("submitted");
       router.refresh();
     } else if (res.status === 409) {
+      setStage("submitted");
       router.refresh();
     } else {
       setStage("error");
@@ -111,7 +113,10 @@ export function MatchClient({ userId, match, mine, theirs }: Props) {
   };
 
   const opponentName = match.opponent?.username ?? null;
-  const showCube = open && !finished && !abandoned && stage !== "submitting";
+  // Once this page has started a solve, the cube (with its final time) stays up
+  // through submitting and the result. Revisiting a finished match shows no cube.
+  const solvedHere = stage === "solving" || stage === "submitting" || stage === "submitted";
+  const showCube = solvedHere || (open && !finished && !abandoned);
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col items-center gap-6 px-4 py-8" data-testid="match" data-status={match.status}>
@@ -122,7 +127,7 @@ export function MatchClient({ userId, match, mine, theirs }: Props) {
       {showCube && (
         <>
           <p className="min-h-6 text-center font-mono text-sm text-neutral-500" data-testid="scramble">{scramble}</p>
-          <SolveSurface ref={surface} settings={settings} onPhase={setPhase} onFinish={onFinish} />
+          <SolveSurface ref={surface} settings={settings} onPhase={setPhase} onFinish={onFinish} timer="right" />
           {stage === "ready" || stage === "starting" ? (
             <div className="flex flex-col items-center gap-3 text-center">
               <button
@@ -135,7 +140,7 @@ export function MatchClient({ userId, match, mine, theirs }: Props) {
                 Start reveals the scramble and begins 15s of inspection. If you leave or refresh after that, the solve counts as a DNF.
               </p>
             </div>
-          ) : (
+          ) : stage === "solving" && (
             <p className="text-sm text-neutral-500" data-testid="phase" data-phase={phase}>
               {phase === "inspecting" && "Inspecting. The timer starts on your first turn."}
               {phase === "solving" && "Solving…"}
@@ -160,7 +165,7 @@ export function MatchClient({ userId, match, mine, theirs }: Props) {
 
       {open && finished && (
         <div className="flex flex-col items-center gap-3 text-center" data-testid="waiting">
-          <p className="font-mono text-4xl">{showTime(mine ?? submitted?.solve ?? null)}</p>
+          {!showCube && <p className="font-mono text-4xl">{showTime(mine ?? submitted?.solve ?? null)}</p>}
           <p className="text-neutral-500">
             {match.status === "open" ? "Waiting for an opponent to play this scramble." : `${opponentName ?? "Your opponent"} hasn't finished yet.`}
             {" "}The result will show up here and on your Ranked page.

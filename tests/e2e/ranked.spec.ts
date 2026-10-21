@@ -1,6 +1,10 @@
 // Phase 4 done-criteria: two browsers play a full async match and ratings move
 // correctly, including a DNF via timeout. Runs against the linked dev project
 // with throwaway users (admin-generated sign-in links) and deletes everything.
+//
+// Isolation from real players: matchmaking is real, so test users are rated
+// TEST_RATING, far outside any real player's window (max ±600). An earlier
+// version without this got matched into a real user's open match.
 import { type Browser, type Page, expect, test } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import { updateOneGame } from "../../src/lib/glicko2";
@@ -13,13 +17,14 @@ const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SU
 });
 const run = Date.now().toString(36);
 const users: string[] = [];
+const TEST_RATING = 5000;
 
 async function player(browser: Browser, tag: string): Promise<{ page: Page; id: string }> {
   const email = `e2e-${run}-${tag}@vcl-e2e.test`;
   const { data: u, error } = await admin.auth.admin.createUser({ email, email_confirm: true });
   if (error) throw error;
   users.push(u.user.id);
-  await admin.from("profiles").update({ username: `e2e${tag}_${run}`.slice(0, 20) }).eq("id", u.user.id);
+  await admin.from("profiles").update({ username: `e2e${tag}_${run}`.slice(0, 20), rating: TEST_RATING }).eq("id", u.user.id);
   const { data: link, error: le } = await admin.auth.admin.generateLink({ type: "magiclink", email });
   if (le) throw le;
   const page = await (await browser.newContext()).newPage();
@@ -44,8 +49,14 @@ async function solve(page: Page, scramble: string, delayMs: number) {
 }
 
 test.afterAll(async () => {
-  const { data: ms } = await admin.from("matches").select("id").or(users.map((u) => `player_a.eq.${u},player_b.eq.${u}`).join(","));
-  const ids = (ms ?? []).map((m) => m.id);
+  const { data: ms } = await admin
+    .from("matches").select("id, player_a, player_b")
+    .or(users.map((u) => `player_a.eq.${u},player_b.eq.${u}`).join(","));
+  // Never delete a match that involves a real player.
+  const isTest = (id: string | null) => id === null || users.includes(id);
+  const foreign = (ms ?? []).filter((m) => !isTest(m.player_a) || !isTest(m.player_b));
+  if (foreign.length) console.warn(`left ${foreign.length} match(es) involving non-test players untouched`);
+  const ids = (ms ?? []).filter((m) => isTest(m.player_a) && isTest(m.player_b)).map((m) => m.id);
   if (ids.length) {
     await admin.from("rating_history").delete().in("match_id", ids);
     await admin.from("solves").delete().in("match_id", ids);
@@ -63,6 +74,10 @@ test("two players: same scramble, faster solve wins, ratings move by Glicko-2", 
   const { matchId, scramble } = await startMatch(a.page);
   await solve(a.page, scramble, 0);
   await expect(a.page.getByTestId("waiting")).toContainText("Waiting for an opponent");
+  if (process.env.SHOT) {
+    await a.page.setViewportSize({ width: 1200, height: 900 });
+    await a.page.screenshot({ path: process.env.SHOT });
+  }
 
   // B is matched into A's match, gets the same scramble, solves slower.
   const bm = await startMatch(b.page);
@@ -71,15 +86,15 @@ test("two players: same scramble, faster solve wins, ratings move by Glicko-2", 
   await solve(b.page, scramble, 40);
 
   await expect(b.page.getByTestId("outcome")).toHaveText("You lost");
-  await expect(b.page.getByTestId("rating-change")).toContainText("1500 →");
+  await expect(b.page.getByTestId("rating-change")).toContainText(`${TEST_RATING} →`);
   await expect(a.page.getByTestId("outcome")).toHaveText("You won", { timeout: 15_000 }); // A's page polls
 
   // Ratings in the DB match the TypeScript reference implementation.
   const { data: rows } = await admin.from("profiles").select("id, rating, rd, wins, losses").in("id", [a.id, b.id]);
   const pa = rows!.find((r) => r.id === a.id)!;
   const pb = rows!.find((r) => r.id === b.id)!;
-  const expA = updateOneGame({ r: 1500, rd: 350, sigma: 0.06 }, { r: 1500, rd: 350 }, 1);
-  const expB = updateOneGame({ r: 1500, rd: 350, sigma: 0.06 }, { r: 1500, rd: 350 }, 0);
+  const expA = updateOneGame({ r: TEST_RATING, rd: 350, sigma: 0.06 }, { r: TEST_RATING, rd: 350 }, 1);
+  const expB = updateOneGame({ r: TEST_RATING, rd: 350, sigma: 0.06 }, { r: TEST_RATING, rd: 350 }, 0);
   expect(pa.rating).toBeCloseTo(expA.r, 3);
   expect(pa.rd).toBeCloseTo(expA.rd, 3);
   expect(pb.rating).toBeCloseTo(expB.r, 3);

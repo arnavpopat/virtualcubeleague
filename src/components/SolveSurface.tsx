@@ -19,9 +19,11 @@ interface Props {
   freePlay?: boolean;
   onPhase?: (phase: SolvePhase) => void;
   onFinish?: (result: SolveResult) => void;
+  /** Where the timer sits on wide screens (it always stacks below on narrow ones). */
+  timer?: "below" | "right";
 }
 
-export function SolveSurface({ ref, settings, freePlay = false, onPhase, onFinish }: Props) {
+export function SolveSurface({ ref, settings, freePlay = false, onPhase, onFinish, timer = "below" }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const timerRef = useRef<HTMLDivElement>(null);
   const sessionRef = useRef<SolveSession | null>(null);
@@ -67,9 +69,12 @@ export function SolveSurface({ ref, settings, freePlay = false, onPhase, onFinis
   }), []);
 
   return (
-    <div className="relative flex w-full flex-col items-center gap-4">
+    <div className={`relative flex w-full flex-col items-center gap-4 ${timer === "right" ? "md:flex-row md:justify-center md:gap-10" : ""}`}>
       <canvas ref={canvasRef} className="aspect-square w-full max-w-[520px] touch-none" aria-label="Cube" />
-      <div ref={timerRef} className="font-mono text-6xl tabular-nums" aria-live="off" data-testid="timer" />
+      <div
+        ref={timerRef} aria-live="off" data-testid="timer"
+        className={`font-mono text-6xl tabular-nums ${timer === "right" ? "md:w-56 md:shrink-0" : ""}`}
+      />
       <DevOverlay sessionRef={sessionRef} />
     </div>
   );
