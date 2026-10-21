@@ -3,14 +3,11 @@
 Deferred work that isn't tied to a single phase. Remove items when done.
 
 ## Auth
-- [ ] **Google sign-in.** Create an OAuth client in Google Cloud Console
-  (authorized redirect URI: `https://cdjdsyqairsvtnbborxx.supabase.co/auth/v1/callback`),
-  paste the client ID/secret into Supabase → Authentication → Providers →
-  Google, then add a "Continue with Google" button on `/login` calling
-  `signInWithOAuth({ provider: "google", options: { redirectTo: <origin>/auth/callback?next=… } })`.
-  `/auth/callback` already handles the `code` it returns.
-- [ ] **Custom SMTP** (Resend / Postmark / SendGrid) before launch. Supabase's
-  built-in sender allows only a few emails per hour.
+- [ ] **Custom SMTP** from the domain (e.g. Resend, `noreply@virtualcubeleague.com`)
+  soon: registration needs confirmation emails and Supabase's built-in sender
+  allows only a few per hour.
+- [ ] **Google consent screen:** publish the app (Audience → Publish) so any Google
+  account can sign in, not just listed test users.
 
 ## Live rooms
 - [ ] **Guest → account upgrade** keeping the guest's user id (and their room

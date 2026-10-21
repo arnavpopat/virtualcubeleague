@@ -1,0 +1,132 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { goAfterSignIn } from "@/lib/afterSignIn";
+import { MIN_PASSWORD, passwordProblem } from "@/lib/password";
+import { createClient } from "@/lib/supabase/client";
+import { USERNAME_HINT, USERNAME_RE } from "@/lib/username";
+import { useHydrated } from "@/lib/useHydrated";
+
+const input = "rounded border border-neutral-500/40 bg-transparent px-3 py-2";
+
+/**
+ * Username, email ×2, password ×2. The username rides along in the sign-up's user
+ * metadata; the database's new-user trigger saves it (or leaves it empty if it was
+ * taken in the meantime, and /onboarding asks).
+ */
+export function RegisterForm({ next, confirmEmail }: { next: string; confirmEmail: boolean }) {
+  const router = useRouter();
+  const hydrated = useHydrated();
+  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
+  const [email2, setEmail2] = useState("");
+  const [password, setPassword] = useState("");
+  const [password2, setPassword2] = useState("");
+  const [available, setAvailable] = useState<boolean | null>(null);
+  const [touched, setTouched] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [sentTo, setSentTo] = useState<string | null>(null);
+
+  // Live availability check (debounced).
+  useEffect(() => {
+    setAvailable(null);
+    if (!USERNAME_RE.test(username)) return;
+    const id = setTimeout(async () => {
+      const { data } = await createClient().rpc("username_available", { p_username: username });
+      setAvailable(Boolean(data));
+    }, 350);
+    return () => clearTimeout(id);
+  }, [username]);
+
+  const usernameProblem = !USERNAME_RE.test(username) ? USERNAME_HINT : available === false ? "That username is taken." : null;
+  const emailProblem = email2 && email.trim().toLowerCase() !== email2.trim().toLowerCase() ? "Emails don't match." : null;
+  const pwProblem = password || password2 ? passwordProblem(password, password2) : null;
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setTouched(true);
+    setError(null);
+    const problem = usernameProblem ?? (email.trim().toLowerCase() !== email2.trim().toLowerCase() ? "Emails don't match." : null)
+      ?? passwordProblem(password, password2);
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    setBusy(true);
+    const { data, error: err } = await createClient().auth.signUp({
+      email: email.trim(),
+      password,
+      options: {
+        data: { username },
+        emailRedirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
+      },
+    });
+    if (err) {
+      setBusy(false);
+      setError(
+        err.status === 429 ? "Too many sign-ups right now. Try again in a few minutes."
+          : err.code === "user_already_exists" ? "An account with that email already exists. Sign in instead."
+          : err.code === "weak_password" ? `Choose a stronger password (at least ${MIN_PASSWORD} characters).`
+          : err.message,
+      );
+      return;
+    }
+    if (data.session) return goAfterSignIn(router, next); // email confirmation turned off
+    setSentTo(email.trim());
+    setBusy(false);
+  };
+
+  if (sentTo) {
+    return (
+      <div className="flex flex-col gap-3 rounded border border-neutral-500/30 px-4 py-3 text-sm" data-testid="register-sent">
+        <p>
+          Almost done. We sent a confirmation link to <strong>{sentTo}</strong>. Open it in this browser, then you&apos;re in.
+        </p>
+        <button
+          className="self-start underline"
+          onClick={() => createClient().auth.resend({
+            type: "signup", email: sentTo,
+            options: { emailRedirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(next)}` },
+          })}
+        >
+          Resend the link
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-3" data-testid="register-form" noValidate>
+      <div className="flex flex-col gap-1">
+        <input
+          autoComplete="username" placeholder="Username" aria-label="Username" maxLength={20}
+          value={username} onChange={(e) => setUsername(e.target.value)} className={`${input} font-mono`}
+        />
+        <p className={`text-xs ${username && usernameProblem ? "text-red-500" : "text-neutral-500"}`} data-testid="username-status">
+          {username === "" ? `${USERNAME_HINT}. Public, shows on leaderboards.`
+            : usernameProblem ?? (available ? "Available" : "Checking…")}
+        </p>
+      </div>
+      <input type="email" autoComplete="email" placeholder="Email" aria-label="Email"
+        value={email} onChange={(e) => setEmail(e.target.value)} className={input} />
+      <input type="email" autoComplete="email" placeholder="Confirm email" aria-label="Confirm email"
+        value={email2} onChange={(e) => setEmail2(e.target.value)} className={input} />
+      {emailProblem && <p className="text-xs text-red-500">{emailProblem}</p>}
+      <input type="password" autoComplete="new-password" placeholder={`Password (${MIN_PASSWORD}+ characters)`} aria-label="Password"
+        value={password} onChange={(e) => setPassword(e.target.value)} className={input} />
+      <input type="password" autoComplete="new-password" placeholder="Confirm password" aria-label="Confirm password"
+        value={password2} onChange={(e) => setPassword2(e.target.value)} className={input} />
+      {pwProblem && (touched || password2) && <p className="text-xs text-red-500">{pwProblem}</p>}
+      <button
+        type="submit" disabled={busy || !hydrated} data-testid="register"
+        className="rounded bg-neutral-900 px-4 py-2 text-white disabled:opacity-60 dark:bg-white dark:text-black"
+      >
+        {busy ? "Creating account…" : "Create account"}
+      </button>
+      {error && <p className="text-sm text-red-500" data-testid="register-error">{error}</p>}
+      {confirmEmail && <p className="text-xs text-neutral-500">We&apos;ll email you a link to confirm the address.</p>}
+    </form>
+  );
+}

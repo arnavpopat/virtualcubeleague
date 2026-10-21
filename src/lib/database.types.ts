@@ -947,6 +947,7 @@ export type Database = {
         }
         Returns: string
       }
+      username_available: { Args: { p_username: string }; Returns: boolean }
     }
     Enums: {
       match_status: "open" | "both_claimed" | "resolved" | "bye" | "cancelled"

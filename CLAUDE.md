@@ -82,7 +82,8 @@ dev server on port 3200 with `.next-e2e`.
 ## Deployment
 
 - GitHub: `arnavpopat/virtualcubeleague` (private). Vercel builds every push:
-  `main` → production at https://virtualcubeleague.vercel.app; other branches
+  `main` → production at https://virtualcubeleague.com (custom domain on Vercel;
+  also https://virtualcubeleague.vercel.app); other branches
   and PRs get preview URLs
   (`virtualcubeleague-git-<branch>-arnavpopat2009-gmailcoms-projects.vercel.app`),
   which sit behind Vercel login by default.

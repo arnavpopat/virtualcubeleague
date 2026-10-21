@@ -1,27 +1,44 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { authSettings } from "@/lib/authSettings";
 import { safeNext } from "@/lib/redirect";
 import { createClient } from "@/lib/supabase/server";
-import { LoginForm } from "./LoginForm";
+import { GoogleButton } from "./GoogleButton";
+import { RegisterForm } from "./RegisterForm";
+import { SignInForm } from "./SignInForm";
 
 export const metadata: Metadata = { title: "Sign in · VirtualCubeLeague" };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; error?: string }> }) {
-  const { next, error } = await searchParams;
+  const { next: rawNext, error } = await searchParams;
+  const next = safeNext(rawNext, "/ranked");
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (user) redirect(safeNext(next));
+  if (user && !user.is_anonymous) redirect(next);
+  const settings = await authSettings();
 
   return (
-    <div className="mx-auto flex max-w-sm flex-col gap-6 px-4 py-20">
-      <h1 className="text-2xl font-semibold">Sign in</h1>
-      <p className="text-sm text-neutral-500">We&apos;ll email you a link. No password needed.</p>
+    <div className="mx-auto flex max-w-4xl flex-col gap-8 px-4 py-12">
       {error === "link" && (
         <p className="rounded border border-red-500/40 px-3 py-2 text-sm text-red-500">
-          That sign-in link is invalid or expired. Request a new one.
+          That link is invalid or expired. Try again.
         </p>
       )}
-      <LoginForm next={safeNext(next)} />
+      {settings.google && (
+        <div className="mx-auto w-full max-w-sm">
+          <GoogleButton next={next} />
+        </div>
+      )}
+      <div className="grid gap-10 md:grid-cols-2">
+        <section className="flex flex-col gap-4">
+          <h1 className="text-2xl font-semibold">Sign in</h1>
+          <SignInForm next={next} />
+        </section>
+        <section className="flex flex-col gap-4">
+          <h2 className="text-2xl font-semibold">Register</h2>
+          <RegisterForm next={next} confirmEmail={settings.confirmEmail} />
+        </section>
+      </div>
     </div>
   );
 }

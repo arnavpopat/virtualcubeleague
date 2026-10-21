@@ -136,8 +136,12 @@ The async format makes cheating easy if unchecked. Minimum at launch:
 
 ## 5. Accounts & profiles
 
-- Supabase Auth: email magic link + Google. Anonymous auth for live-match
-  guests (upgradeable to a full account).
+- Supabase Auth: **email + password** (register: username, email ×2,
+  password ×2; email confirmation required; "Forgot password?" reset) and
+  **Continue with Google** (new Google accounts pick a username next).
+  Anonymous auth for live-match guests. The username chosen at registration
+  travels in sign-up metadata and the new-user trigger saves it; if it was
+  taken meanwhile, the account is created without one and `/onboarding` asks.
 - Username: 3–20 chars, unique, case-insensitive.
 - Profile page: rating, RD (shown as "±"), record (W/L/D), best single, avg
   TPS, last 20 matches, rating graph.

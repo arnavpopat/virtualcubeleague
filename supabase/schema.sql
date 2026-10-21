@@ -168,12 +168,27 @@ create index rating_history_recent on rating_history (created_at);
 -- ===========================================================================
 create or replace function handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
+declare wanted text := nullif(trim(new.raw_user_meta_data->>'username'), '');
 begin
-  insert into profiles (id, is_guest) values (new.id, coalesce(new.is_anonymous, false));
+  -- Registration passes the chosen username in user metadata. If it's invalid or
+  -- was taken in the meantime, create the profile without one: /onboarding asks.
+  begin
+    insert into profiles (id, is_guest, username) values (new.id, coalesce(new.is_anonymous, false), wanted);
+  exception when unique_violation or check_violation then
+    insert into profiles (id, is_guest) values (new.id, coalesce(new.is_anonymous, false));
+  end;
   return new;
 end $$;
 create trigger on_auth_user_created after insert on auth.users
   for each row execute function handle_new_user();
+
+-- Client RPC (anon too): is this username free and valid? For the register form.
+-- Usernames are public already (profiles is world-readable), so this leaks nothing.
+create or replace function username_available(p_username text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select p_username ~ '^[A-Za-z0-9_]{3,20}$'
+     and not exists (select 1 from profiles where lower(username) = lower(p_username));
+$$;
 
 -- Guest upgraded to a full account
 create or replace function handle_user_upgraded() returns trigger
@@ -850,6 +865,8 @@ grant execute on function ranked_enqueue(puzzle_t), match_start(uuid),
   to authenticated;
 -- Used inside RLS policies, so the querying role needs it
 grant execute on function is_room_member(uuid), is_room_member_code(text) to anon, authenticated;
+-- Register form (signed out)
+grant execute on function username_available(text) to anon, authenticated;
 -- Used by the leaderboard views (security_invoker), so the querying role needs it
 grant execute on function effective_rd(double precision, timestamptz) to anon, authenticated;
 -- Server only (route handlers with the service role key)

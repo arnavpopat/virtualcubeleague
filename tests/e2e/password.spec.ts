@@ -1,0 +1,127 @@
+// Email + password auth: register (username chosen at sign-up), sign in, errors,
+// forgot password. Accounts are made with the admin API (the database trigger still
+// sets the username from sign-up metadata) and the register submit is intercepted,
+// so no real emails are sent (the built-in mailer allows only a few per hour).
+import { type Page, expect, test } from "@playwright/test";
+import { createClient } from "@supabase/supabase-js";
+
+test.describe.configure({ mode: "serial" });
+
+const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+  auth: { persistSession: false, autoRefreshToken: false },
+});
+const run = Date.now().toString(36);
+const created: string[] = [];
+const PASSWORD = "correct-horse-1";
+
+async function account(tag: string, opts: { username?: string; confirmed?: boolean } = {}) {
+  const email = `e2e-pw-${run}-${tag}@vcl-e2e.test`;
+  const { data, error } = await admin.auth.admin.createUser({
+    email, password: PASSWORD, email_confirm: opts.confirmed ?? true,
+    user_metadata: opts.username ? { username: opts.username } : {},
+  });
+  if (error) throw error;
+  created.push(data.user.id);
+  return { email, id: data.user.id };
+}
+
+async function signIn(page: Page, email: string, password = PASSWORD) {
+  await page.goto("/login");
+  const form = page.getByTestId("signin-form");
+  await form.getByLabel("Email").fill(email);
+  await form.getByLabel("Password").fill(password);
+  await form.getByTestId("signin").click();
+}
+
+test.afterAll(async () => {
+  for (const id of created) await admin.auth.admin.deleteUser(id);
+});
+
+test("register form: live username check, validation, and what it sends", async ({ page }) => {
+  const taken = `pwtaken_${run}`.slice(0, 20);
+  await account("taken", { username: taken });
+  await page.goto("/login");
+  const form = page.getByTestId("register-form");
+
+  await form.getByLabel("Username").fill(taken.toUpperCase());
+  await expect(form.getByTestId("username-status")).toHaveText("That username is taken.");
+  const wanted = `pwnew_${run}`.slice(0, 20);
+  await form.getByLabel("Username").fill(wanted);
+  await expect(form.getByTestId("username-status")).toHaveText("Available");
+
+  await form.getByLabel("Email", { exact: true }).fill(`new-${run}@vcl-e2e.test`);
+  await form.getByLabel("Confirm email").fill(`other-${run}@vcl-e2e.test`);
+  await form.getByLabel("Password", { exact: true }).fill("short");
+  await form.getByLabel("Confirm password").fill("short");
+  await form.getByTestId("register").click();
+  await expect(form.getByTestId("register-error")).toHaveText("Emails don't match.");
+  await form.getByLabel("Confirm email").fill(`new-${run}@vcl-e2e.test`);
+  await form.getByTestId("register").click();
+  await expect(form.getByTestId("register-error")).toContainText("at least 8");
+  await form.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await form.getByLabel("Confirm password").fill(PASSWORD);
+
+  // Intercept the sign-up call: check the payload, answer like Supabase does when
+  // email confirmation is on (no session), without sending an email.
+  let sent: { email?: string; password?: string; data?: { username?: string } } = {};
+  await page.route("**/auth/v1/signup**", async (route) => {
+    sent = route.request().postDataJSON();
+    await route.fulfill({ json: { id: "00000000-0000-0000-0000-000000000000", email: sent.email, identities: [{}] } });
+  });
+  await form.getByTestId("register").click();
+  await expect(page.getByTestId("register-sent")).toContainText(`new-${run}@vcl-e2e.test`);
+  expect(sent).toMatchObject({ email: `new-${run}@vcl-e2e.test`, password: PASSWORD, data: { username: wanted } });
+});
+
+test("sign in with email + password; username from registration is already set", async ({ page }) => {
+  const username = `pwuser_${run}`.slice(0, 20);
+  const { email } = await account("signin", { username });
+  await signIn(page, email);
+  await page.waitForURL("**/ranked");
+  await expect(page.getByTestId("me")).toHaveText(username);
+});
+
+test("sign-in errors: wrong password, unconfirmed email", async ({ page }) => {
+  const { email } = await account("errs", { username: `pwerr_${run}`.slice(0, 20) });
+  await signIn(page, email, "wrong-password-9");
+  await expect(page.getByTestId("signin-error")).toHaveText("Wrong email or password.");
+
+  const pending = await account("pending", { confirmed: false });
+  await signIn(page, pending.email);
+  await expect(page.getByTestId("signin-error")).toContainText("Confirm your email first");
+  await expect(page.getByRole("button", { name: "Resend confirmation email" })).toBeVisible();
+});
+
+test("username taken during sign-up: the account works and asks for a username", async ({ page }) => {
+  const dupe = `pwdupe_${run}`.slice(0, 20);
+  await account("first", { username: dupe });
+  const { email, id } = await account("second", { username: dupe.toUpperCase() });
+  const { data: p } = await admin.from("profiles").select("username").eq("id", id).single();
+  expect(p?.username).toBeNull();
+  await signIn(page, email);
+  await page.waitForURL(/\/onboarding/);
+});
+
+test("forgot password: reset link → new password → sign in with it", async ({ page }) => {
+  const { email } = await account("reset", { username: `pwreset_${run}`.slice(0, 20) });
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Forgot password?" }).click();
+  await expect(page.getByTestId("forgot-form")).toBeVisible();
+
+  // Follow the recovery link (generated by the admin API instead of read from an inbox).
+  const { data: link, error } = await admin.auth.admin.generateLink({ type: "recovery", email });
+  if (error) throw error;
+  await page.goto(`/auth/confirm?token_hash=${link.properties.hashed_token}&type=recovery&next=/reset-password`);
+  await page.waitForURL("**/reset-password");
+  const newPassword = "brand-new-pass-2";
+  await page.getByLabel("New password", { exact: true }).fill(newPassword);
+  await page.getByLabel("Confirm new password").fill(newPassword);
+  await page.getByRole("button", { name: "Save password" }).click();
+  await page.waitForURL("**/ranked");
+
+  await page.context().clearCookies();
+  await signIn(page, email, PASSWORD);
+  await expect(page.getByTestId("signin-error")).toHaveText("Wrong email or password.");
+  await signIn(page, email, newPassword);
+  await page.waitForURL("**/ranked");
+});
