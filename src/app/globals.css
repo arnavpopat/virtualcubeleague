@@ -14,8 +14,9 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    /* Soft charcoal rather than near-black (#0a0a0a felt too dark). */
+    --background: #1f2228;
+    --foreground: #e6e7ea;
   }
 }
 
