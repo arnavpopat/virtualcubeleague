@@ -14,11 +14,11 @@ const LINKS = [
 const item =
   "inline-flex select-none items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm transition-[background-color,color,transform] duration-150 active:scale-[0.96]";
 
-/** Main nav; the current section is highlighted. */
+/** Main nav; the current section is highlighted. On phones it wraps to its own row under the logo. */
 export function NavLinks() {
   const path = usePathname();
   return (
-    <div className="flex items-center gap-1 overflow-x-auto">
+    <div className="order-last -mx-3 flex w-[calc(100%+1.5rem)] items-center gap-1 overflow-x-auto sm:order-none sm:mx-0 sm:w-auto">
       {LINKS.map((l) => {
         const active = path === l.href || path.startsWith(`${l.href}/`);
         return (

@@ -5,20 +5,20 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { CreateRoom } from "@/components/CreateRoom";
 import { RatingDelta } from "@/components/RatingDelta";
-import { effectiveRd, isProvisional } from "@/lib/rating";
 import type { MatchRow } from "@/lib/ranked/data";
 import { enqueueRanked } from "@/lib/ranked/enqueue";
 import { useHydrated } from "@/lib/useHydrated";
 import { Crown } from "@/components/icons";
 import { btn } from "@/components/ui";
+import { RankCard, type RankStats } from "./RankCard";
 
 interface Props {
   userId: string;
-  profile: { username: string | null; rating: number; rd: number; rating_updated_at: string | null; wins: number; losses: number; draws: number };
+  stats: RankStats;
   matches: MatchRow[];
 }
 
-export function RankedClient({ userId, profile, matches }: Props) {
+export function RankedClient({ userId, stats, matches }: Props) {
   const router = useRouter();
   const hydrated = useHydrated();
   const [busy, setBusy] = useState(false);
@@ -48,14 +48,11 @@ export function RankedClient({ userId, profile, matches }: Props) {
     router.push(`/ranked/m/${r.id}`);
   };
 
-  const rd = Math.round(effectiveRd(profile.rd, profile.rating_updated_at));
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-10 px-4 py-10">
+      <RankCard s={stats} />
+
       <section className="flex flex-col items-center gap-4 text-center">
-        <div className="font-mono text-sm text-muted">
-          {profile.username} · {Math.round(profile.rating)} ±{rd}
-          {isProvisional(profile.rd, profile.rating_updated_at) && " · provisional"}
-        </div>
         <button
           onClick={play} disabled={busy || !hydrated} data-testid="play-ranked"
           className={btn("ranked", "xl", "min-w-64")}

@@ -31,6 +31,7 @@ test.afterAll(async () => {
     await admin.from("matches").delete().in("id", matches);
   }
   for (const id of users) {
+    await admin.from("rating_history").delete().eq("user_id", id).is("match_id", null);
     await admin.from("solves").delete().eq("user_id", id);
     await admin.auth.admin.deleteUser(id);
   }
@@ -120,4 +121,28 @@ test("share a result: public page shows only the sharer; preview image renders",
   const img = await request.get(`/share/${m!.id}/${a.username}/opengraph-image`);
   expect(img.status()).toBe(200);
   expect(img.headers()["content-type"]).toContain("image/png");
+});
+
+test("ranked page: rating card with tier, progress, place and stats", async ({ browser }) => {
+  // Provisional (rd 350) so this throwaway player never shows on the real leaderboard.
+  const p = await user("card", { rating: 1639, rd: 350, wins: 3, losses: 1, draws: 0 });
+  await admin.from("rating_history").insert(["win", "win", "loss", "win"].map((outcome, i) => ({
+    user_id: p.id, outcome, rating_before: 1600 + i, rating_after: 1601 + i, rd_after: 350,
+    created_at: new Date(Date.now() - (4 - i) * 60_000).toISOString(),
+  })));
+  const { data: link } = await admin.auth.admin.generateLink({ type: "magiclink", email: p.email });
+  const page = await (await browser.newContext()).newPage();
+  await page.goto(`/auth/confirm?token_hash=${link!.properties!.hashed_token}&type=magiclink&next=/ranked`);
+  await page.waitForURL("**/ranked");
+  await expect(page.getByTestId("rank-rating")).toHaveText("1,639");
+  await expect(page.getByTestId("rank-tier")).toHaveText("Advanced");
+  await expect(page.getByTestId("rank-to-next")).toHaveText("161 pts to go");
+  await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "20");
+  await expect(page.getByTestId("stat-matches")).toHaveText("4");
+  await expect(page.getByTestId("stat-win-rate")).toHaveText("75.0%");
+  await expect(page.getByTestId("stat-streak")).toHaveText("1");
+  await expect(page.getByTestId("stat-best-streak")).toHaveText("2");
+  await expect(page.getByTestId("rank-place")).toHaveText("Provisional");
+  await expect(page.getByTestId("rank-place")).toHaveAttribute("href", "/leaderboard");
+  await expect(page.getByTestId("play-ranked")).toBeVisible();
 });
