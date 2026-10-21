@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Theme comes from data-theme on <html> (src/lib/theme.ts), not the OS setting. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 :root {
   --background: #ffffff;
   --foreground: #171717;
@@ -16,15 +19,14 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    /* Soft charcoal rather than near-black (#0a0a0a felt too dark). */
-    --background: #1f2228;
-    --foreground: #e6e7ea;
-    --series-1: #3987e5;
-    --chart-grid: #33373e;
-    --text-secondary: #b6b8bd;
-  }
+:root[data-theme="dark"] {
+  /* Soft charcoal rather than near-black (#0a0a0a felt too dark). */
+  --background: #1f2228;
+  --foreground: #e6e7ea;
+  --series-1: #3987e5;
+  --chart-grid: #33373e;
+  --text-secondary: #b6b8bd;
+  color-scheme: dark;
 }
 
 body {

@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type Settings, DEFAULT_SETTINGS, loadSettings, parseSettings, saveSettings } from "@/lib/settings";
 import { createClient } from "@/lib/supabase/client";
+import { applyTheme, currentTheme, isThemePref } from "@/lib/theme";
 
 export function useSettings(): { settings: Settings; update: (s: Settings) => void; loaded: boolean } {
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
@@ -28,6 +29,7 @@ export function useSettings(): { settings: Settings; update: (s: Settings) => vo
           const merged = parseSettings({ ...remote, keymap: p.keymap });
           if (alive) setSettings(merged);
           saveSettings(merged);
+          if (isThemePref(remote.theme) && remote.theme !== currentTheme()) applyTheme(remote.theme);
         } else {
           await pushToProfile(user.id, local);
         }
@@ -54,6 +56,6 @@ export function useSettings(): { settings: Settings; update: (s: Settings) => vo
 async function pushToProfile(userId: string, s: Settings) {
   await createClient()
     .from("profiles")
-    .update({ keymap: s.keymap, settings: { colors: s.colors, animationMs: s.animationMs } })
+    .update({ keymap: s.keymap, settings: { colors: s.colors, animationMs: s.animationMs, theme: currentTheme() } })
     .eq("id", userId);
 }

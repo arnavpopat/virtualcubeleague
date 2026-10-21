@@ -7,6 +7,7 @@ import { useSettings } from "@/lib/useSettings";
 import { DEFAULT_COLORS, MAX_ANIMATION_MS } from "@/renderer/constants";
 import { KeyLabel } from "@/components/KeyLabel";
 import { AccountSection } from "./AccountSection";
+import { Appearance } from "./Appearance";
 
 const FACE_NAMES = ["U (top)", "R (right)", "F (front)", "D (bottom)", "L (left)", "B (back)"];
 // Keys the app itself uses; never bindable to moves.
@@ -42,6 +43,8 @@ export function SettingsClient() {
       <p className="text-sm text-neutral-500">Saved in this browser, and to your account when you&apos;re signed in.</p>
 
       <AccountSection />
+
+      <Appearance />
 
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">Animation</h2>
