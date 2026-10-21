@@ -23,5 +23,7 @@ export async function claimUsername(_prev: ClaimState, form: FormData): Promise<
   if (error?.code === "23505") return { error: "That username is taken." };
   if (error?.code === "23514") return { error: USERNAME_HINT };
   if (error) return { error: "Couldn't save your username. Try again." };
-  redirect(next);
+  // Accounts without a password (Google sign-ups) get an optional "set a password" step.
+  const { data: hasPassword } = await supabase.rpc("has_password");
+  redirect(hasPassword ? next : `/onboarding/password?next=${encodeURIComponent(next)}`);
 }

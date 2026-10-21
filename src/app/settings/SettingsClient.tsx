@@ -6,6 +6,7 @@ import { keymapOf } from "@/lib/settings";
 import { useSettings } from "@/lib/useSettings";
 import { DEFAULT_COLORS, MAX_ANIMATION_MS } from "@/renderer/constants";
 import { KeyLabel } from "@/components/KeyLabel";
+import { AccountSection } from "./AccountSection";
 
 const FACE_NAMES = ["U (top)", "R (right)", "F (front)", "D (bottom)", "L (left)", "B (back)"];
 // Keys the app itself uses; never bindable to moves.
@@ -39,6 +40,8 @@ export function SettingsClient() {
     <div className="mx-auto flex max-w-3xl flex-col gap-10 px-4 py-8">
       <h1 className="text-2xl font-semibold">Settings</h1>
       <p className="text-sm text-neutral-500">Saved in this browser, and to your account when you&apos;re signed in.</p>
+
+      <AccountSection />
 
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">Animation</h2>

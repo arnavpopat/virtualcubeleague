@@ -400,6 +400,46 @@ exception when insufficient_privilege then raise notice 'PASS: flags still hidde
 reset role;
 delete from solves where user_id = :F;
 
+-- ---- registration: username from sign-up metadata ----
+\set R1 '''a1000000-0000-0000-0000-0000000000a1'''
+\set R2 '''a2000000-0000-0000-0000-0000000000a2'''
+\set R3 '''a3000000-0000-0000-0000-0000000000a3'''
+reset role;
+set role anon;
+select username_available('Newbie_1') as free \gset
+select not username_available('ALICE') and not username_available('x') as taken \gset
+reset role;
+\if :free \echo PASS: username_available says yes to a free valid name (as anon) \else \echo FAIL: availability (free) \endif
+\if :taken \echo PASS: username_available rejects taken (any case) and invalid names \else \echo FAIL: availability (taken/invalid) \endif
+insert into auth.users (id, raw_user_meta_data) values
+  (:R1, '{"username": "Newbie_1"}'),
+  (:R2, '{"username": "newbie_1"}'),   -- taken a moment ago (case-insensitive)
+  (:R3, '{"username": "no"}');         -- invalid
+select (select username from profiles where id = :R1) = 'Newbie_1' as ok \gset
+\if :ok \echo PASS: sign-up metadata sets the username \else \echo FAIL: username from metadata \endif
+select (select count(*) from profiles where id in (:R2, :R3) and username is null) = 2 as ok \gset
+\if :ok \echo PASS: taken or invalid username still creates the account, without a username \else \echo FAIL: fallback profile \endif
+
+-- ---- has_password: own account only ----
+reset role;
+update auth.users set encrypted_password = '$2a$10$abc' where id = :R1;   -- registered with a password
+update auth.users set encrypted_password = '' where id = :R2;             -- Google-style: empty
+set role authenticated;
+select set_config('request.jwt.claim.sub', :R1, false);
+select has_password() as p1 \gset
+select set_config('request.jwt.claim.sub', :R2, false);
+select not has_password() as p2 \gset
+select set_config('request.jwt.claim.sub', :R3, false);
+select not has_password() as p3 \gset
+reset role;
+\if :p1 \echo PASS: has_password true for a password account \else \echo FAIL: has_password (password) \endif
+\if :p2 \echo PASS: has_password false for an empty password (Google sign-up) \else \echo FAIL: has_password (empty) \endif
+\if :p3 \echo PASS: has_password false when no password was ever set \else \echo FAIL: has_password (null) \endif
+set role anon;
+do $$ begin perform has_password(); raise exception 'FAIL: anon can call has_password';
+exception when insufficient_privilege then raise notice 'PASS: has_password is for signed-in users only'; end $$;
+reset role;
+
 -- ---- function privileges ----
 set role authenticated; select set_config('request.jwt.claim.sub', :A, false);
 do $$ begin perform solve_submit(gen_random_uuid(), false, 1, 1, 1, 1, '[]', '{}'); raise exception 'FAIL: client can call solve_submit';

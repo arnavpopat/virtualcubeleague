@@ -88,10 +88,23 @@ issued), then `rpc solo_submit(user_id, scramble, ...)` with the service role.
 Anonymous solo solves (random-move scrambles) stay in the browser.
 
 ### Auth routes
-- `GET /auth/callback?code=…&next=…`: magic-link landing (PKCE).
+`/login` signs in with email + password (`signInWithPassword`), registers with
+`signUp` (username in `options.data`), and offers Google (`signInWithOAuth`,
+shown only when the provider is enabled per `/auth/v1/settings`). RPC
+`username_available(p_username)` (anon OK) backs the live username check.
+- `GET /auth/callback?code=…&next=…`: PKCE landing for Google sign-in.
+- Emailed links (sign-up confirmation, password reset) go to `/auth/confirm`.
+  With Supabase's default templates they carry a PKCE `?code=` (works in the
+  browser that asked; elsewhere the page says the email is confirmed and asks
+  to sign in). With custom SMTP, the templates (Authentication → Emails) should
+  carry a token hash instead so links work on any device:
+  - Confirm signup: `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email`
+  - Reset password: `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=recovery`
+  (`RedirectTo` is `<origin>/auth/confirm?next=…`, set in `src/lib/emailLinks.ts`.)
 - `GET /auth/confirm?token_hash=…&type=magiclink&next=…`: token-hash sign-in
   (works across devices; e2e tests use it with admin-generated links).
 - `POST /auth/signout`.
+- `/reset-password`: set a new password after a reset link (needs the session it created).
 Both sign-in routes send users without a username to `/onboarding`. `next` is
 restricted to same-site paths (`src/lib/redirect.ts`).
 

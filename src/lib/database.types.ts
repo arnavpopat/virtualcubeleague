@@ -863,6 +863,7 @@ export type Database = {
         }
         Returns: Record<string, unknown>
       }
+      has_password: { Args: never; Returns: boolean }
       housekeeping: { Args: never; Returns: undefined }
       is_room_member: { Args: { p_room: string }; Returns: boolean }
       is_room_member_code: { Args: { p_code: string }; Returns: boolean }
@@ -947,6 +948,7 @@ export type Database = {
         }
         Returns: string
       }
+      username_available: { Args: { p_username: string }; Returns: boolean }
     }
     Enums: {
       match_status: "open" | "both_claimed" | "resolved" | "bye" | "cancelled"
