@@ -48,7 +48,7 @@ later (`puzzle` column everywhere a scramble appears).
   the DNF). Abandoning costs rating, so quitting a bad scramble isn't free.
 - If a claimer doesn't press Start within 10 min, the claim is released and
   the match goes back to the pool.
-- Flow for a player: Start → 15s inspection (can be ended early by first move)
+- Flow for a player: Start → 15s inspection (can be ended early by the first turn)
   → solve → results.
 - After submitting, the player sees one of:
   - "Opponent is still solving / hasn't played yet" → **Play another** button.
@@ -95,12 +95,14 @@ later (`puzzle` column everywhere a scramble appears).
 
 ## 3. Solving rules (all modes)
 
-- Inspection: 15s WCA-style. Timer starts on the first move. Moves before
-  inspection ends are allowed (they just end inspection early). If inspection
+- Inspection: 15s WCA-style. Timer starts on the first turn. Whole-cube
+  rotations (x/y/z) during inspection are free and don't start the timer;
+  any other move ends inspection early and starts the timer. If inspection
   exceeds 15s with no move, the solve is **DNF** (strict; no +2 at launch).
 - Timer stops automatically when the cube reaches the solved state (any
   orientation). No manual stop.
-- Solve time = timestamp of last move − timestamp of first move.
+- Solve time = timestamp of last move − timestamp of first turn (inspection
+  rotations don't count).
 - Move count metric: QTM (quarter turns; a double turn counts 2, a slice
   counts 2; see `docs/CUBE_ENGINE.md` § 2). TPS = QTM /
   time. Display HTM too in stats if cheap.

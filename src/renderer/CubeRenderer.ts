@@ -26,12 +26,14 @@ interface Movable {
 }
 
 const AXES = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)];
-const easeOut = (t: number) => 1 - (1 - t) * (1 - t) * (1 - t);
+// Ease-in-out (sine): starts and ends gently instead of jumping most of the way in the first frame.
+const ease = (t: number) => 0.5 - 0.5 * Math.cos(Math.PI * t);
 
 export class CubeRenderer {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
-  private readonly camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
+  // Narrow FOV from further back: same angle, much less perspective distortion.
+  private readonly camera = new THREE.PerspectiveCamera(18, 1, 0.1, 100);
   private readonly root = new THREE.Group();
   private readonly pivot = new THREE.Group();
   private readonly movables: Movable[] = [];
@@ -64,7 +66,8 @@ export class CubeRenderer {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setClearColor(0x000000, 0);
 
-    this.camera.position.set(5.6, 5.2, 7.4);
+    // Front view, centered: straight in front of F, raised ~30° so U is visible. L and R are hidden.
+    this.camera.position.set(0, 7.4, 12.8);
     this.camera.lookAt(0, 0, 0);
     this.scene.add(this.root, this.pivot);
 
@@ -171,7 +174,7 @@ export class CubeRenderer {
     if (this.animMove !== null && this.animGeometry !== null) {
       const t = (performance.now() - this.animStart) / this.animationMs;
       if (t >= 1) this.finishTurn();
-      else this.pivot.quaternion.setFromAxisAngle(this.animAxis, (-Math.PI / 2) * this.animGeometry.turns * easeOut(t));
+      else this.pivot.quaternion.setFromAxisAngle(this.animAxis, (-Math.PI / 2) * this.animGeometry.turns * ease(t));
     }
     this.renderer.render(this.scene, this.camera);
     this.onFrame?.(now);

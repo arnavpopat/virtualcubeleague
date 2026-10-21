@@ -56,7 +56,7 @@ describe("parseSettings", () => {
   it("clamps animation and validates keymap and colors", () => {
     const colors = ["#000000", "#111111", "#222222", "#333333", "#444444", "#555555"];
     const s = parseSettings({ animationMs: 999, colors, keymap: { KeyI: "Rw", KeyK: "bogus" } });
-    expect(s.animationMs).toBe(150);
+    expect(s.animationMs).toBe(300);
     expect(s.colors).toEqual(colors);
     expect(s.keymap).toEqual({ KeyI: "r" });
   });

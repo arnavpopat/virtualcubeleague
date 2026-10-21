@@ -3,7 +3,7 @@
 // the rAF loop. React only mounts the canvas and receives onFinish.
 import {
   type CubeState, type Keymap, type LogEntry, type Move,
-  DEFAULT_KEYMAP, applyInPlace, applyScramble, isSolved, moveForKey, solved, toFacelets,
+  DEFAULT_KEYMAP, applyInPlace, applyScramble, isRotation, isSolved, moveForKey, solved, toFacelets,
 } from "@/engine";
 import { CubeRenderer } from "@/renderer/CubeRenderer";
 import { formatTime } from "@/lib/format";
@@ -15,7 +15,7 @@ export const INSPECTION_MS = 15_000;
 
 export interface SolveResult {
   scramble: string;
-  /** Normalized: first move at t = 0. Empty on an inspection DNF. */
+  /** First turn at t = 0; inspection rotations come before it, also at t = 0. Empty on an inspection DNF. */
   log: LogEntry[];
   /** Reveal → first move. Display only; the server measures inspection itself. */
   inspection_ms: number;
@@ -120,19 +120,27 @@ export class SolveSession {
     if (this.phase === "idle" && !this.opts.freePlay) return;
 
     if (this.phase === "inspecting") {
+      if (isRotation(move)) {
+        // Looking around during inspection doesn't start the timer. The rotation
+        // is still logged (at t = 0, before the first turn): the engine tracks
+        // orientation, so the server's replay needs it.
+        this.turn(move, e.timeStamp);
+        this.log.push({ m: move, t: 0 });
+        return;
+      }
       this.firstMoveAt = e.timeStamp;
       this.setPhase("solving");
     }
     this.turn(move, e.timeStamp);
+    if (this.phase !== "solving") return;
+    this.log.push({ m: move, t: e.timeStamp - this.firstMoveAt });
+    if (isSolved(this.state)) this.finish(false, e.timeStamp);
   };
 
   private turn(move: Move, at: number): void {
     applyInPlace(this.state, move, this.scratch);
     this.renderer.enqueue(move);
     this.perf.input(at);
-    if (this.phase !== "solving") return;
-    this.log.push({ m: move, t: at - this.firstMoveAt });
-    if (isSolved(this.state)) this.finish(false, at);
   }
 
   private finish(dnf: boolean, at: number): void {

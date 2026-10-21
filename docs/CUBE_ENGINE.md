@@ -126,12 +126,12 @@ dedicated `2` keys in the default map.
 ## 4. Move log
 
 ```ts
-export interface LogEntry { m: Move; t: number } // t = ms since first move, first entry t=0
+export interface LogEntry { m: Move; t: number } // t = ms since the first turn; first entry t=0
 export type MoveLog = LogEntry[];
 ```
 
 Client records `event.timeStamp` at each keydown (see § 9); on finish,
-normalizes so the first move is `t=0`. Rotations are logged (they're real keypresses and
+normalizes so the first turn is `t=0` (inspection rotations precede it, also at `t=0`). Rotations are logged (they're real keypresses and
 matter for replay) but count 0 in QTM/HTM.
 
 Also record on the client, for the submit payload:
@@ -190,7 +190,9 @@ tampering (negative, non-monotonic) fails; solver-length solutions flag.
 ## 7. Timer semantics (client, in `SolveSurface`)
 
 - `reveal` → start inspection countdown (15.00s) from server-adjusted "now".
-- First mapped keypress → `solveStart = event.timeStamp`; inspection ends.
+- First mapped **turn** → `solveStart = event.timeStamp`; inspection ends.
+  Rotations (x/y/z) during inspection don't end it; they are logged at `t = 0`
+  before the first turn, because the replay needs the orientation.
 - If inspection hits 0 with no move → emit DNF, lock input.
 - After each move, `if (isSolved(state))` → `solveEnd = event.timeStamp`, lock input,
   emit `{ log, inspection_ms, client_time_ms }`.
@@ -204,9 +206,11 @@ tampering (negative, non-monotonic) fails; solver-length solutions flag.
   snap it to its end state instantly and start the new move in the same frame.
   There is no queue (see § 9).
 - `setState(state)`: hard-set (used for scramble reveal and replay seek).
-- Animation duration: default 60ms, user setting 0–150ms (0 = instant).
-- 26 cubies as `BoxGeometry` with per-face materials; camera fixed at the
-  classic 3/4 view showing U, F, R. Rotations (x/y/z) rotate the whole group.
+- Animation duration: default 120ms, user setting 0–300ms (0 = instant).
+- 26 cubies as `BoxGeometry` with per-face materials; camera fixed straight
+  in front of F, raised ~30° so U is visible (L/R hidden), cube centered.
+  Chosen over the 3/4 corner view in hand testing. Rotations (x/y/z) rotate
+  the whole group.
 - Must hit 60fps on an integrated GPU laptop; keep draw calls low (one
   `InstancedMesh` or merged geometry is fine as an optimization later).
 
@@ -251,9 +255,10 @@ the two agree.
   animating, finish the current animation instantly (snap) and start the new
   one in the same frame. The visual state is never more than one move behind
   the engine.
-- Animation duration setting: 0–150ms, default 60ms. **0 = instant** (many
-  keyboard cubers prefer it). Ease-out curve, so most of the motion happens
-  in the first frames.
+- Animation duration setting: 0–300ms, default 120ms. **0 = instant** (many
+  keyboard cubers prefer it). Ease-in-out (sine) curve: a sharp ease-out at
+  60ms felt too snappy in hand testing. Interrupting keeps fast solving
+  responsive regardless of duration.
 - Run the `requestAnimationFrame` loop only while something is animating or
   the timer is visible; render on demand otherwise.
 - Pause rendering when the tab is hidden.

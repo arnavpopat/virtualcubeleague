@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ALL_MOVES, STICKER_NORMALS, STICKER_POSITIONS, apply, applyAll, applyInPlace, fromFacelets, htm,
-  invertMove, isMove, isSolved, moveGeometry, normalizeMove, parseAlg, permOf, qtm, solved, toFacelets,
+  invertMove, isMove, isRotation, isSolved, moveGeometry, normalizeMove, parseAlg, permOf, qtm, solved, toFacelets,
 } from "@/engine";
 
 const state = (alg: string) => applyAll(solved(), parseAlg(alg));
@@ -27,6 +27,11 @@ describe("notation", () => {
     expect(ALL_MOVES).toHaveLength(18 * 3);
     for (const m of ALL_MOVES) expect(isMove(m)).toBe(true);
     expect(isMove("Rw")).toBe(false);
+  });
+
+  it("recognizes whole-cube rotations", () => {
+    for (const m of ["x", "y'", "z2"]) expect(isRotation(m)).toBe(true);
+    for (const m of ["R", "r", "M", "Uw'"]) expect(isRotation(m)).toBe(false);
   });
 
   it("inverts moves", () => {

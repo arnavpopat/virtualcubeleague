@@ -7,5 +7,5 @@ export const DEFAULT_COLORS: readonly string[] = [
   "#ff8a00", // L orange
   "#1d5bd8", // B blue
 ];
-export const DEFAULT_ANIMATION_MS = 60;
-export const MAX_ANIMATION_MS = 150;
+export const DEFAULT_ANIMATION_MS = 120;
+export const MAX_ANIMATION_MS = 300;

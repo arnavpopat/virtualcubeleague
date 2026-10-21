@@ -194,6 +194,11 @@ export function moveGeometry(m: Move): MoveGeometry {
   return (GEOMETRY.get(m) ?? GEOMETRY.get(normalizeMove(m))) as MoveGeometry;
 }
 
+/** x, y, z (any suffix): reorients the whole cube without turning a layer. */
+export function isRotation(m: Move): boolean {
+  return moveGeometry(m).depths.length === 3;
+}
+
 /** The move that undoes `m`. */
 export function invertMove(m: Move): Move {
   const c = normalizeMove(m);
