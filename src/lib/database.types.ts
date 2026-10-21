@@ -357,18 +357,21 @@ export type Database = {
       room_players: {
         Row: {
           joined_at: string
+          last_seen_at: string
           ready: boolean
           room_id: string
           user_id: string
         }
         Insert: {
           joined_at?: string
+          last_seen_at?: string
           ready?: boolean
           room_id: string
           user_id: string
         }
         Update: {
           joined_at?: string
+          last_seen_at?: string
           ready?: boolean
           room_id?: string
           user_id?: string
@@ -487,6 +490,7 @@ export type Database = {
           last_activity_at: string
           max_players: number
           puzzle: Database["public"]["Enums"]["puzzle_t"]
+          rematch_code: string | null
           status: Database["public"]["Enums"]["room_status"]
         }
         Insert: {
@@ -498,6 +502,7 @@ export type Database = {
           last_activity_at?: string
           max_players?: number
           puzzle?: Database["public"]["Enums"]["puzzle_t"]
+          rematch_code?: string | null
           status?: Database["public"]["Enums"]["room_status"]
         }
         Update: {
@@ -509,6 +514,7 @@ export type Database = {
           last_activity_at?: string
           max_players?: number
           puzzle?: Database["public"]["Enums"]["puzzle_t"]
+          rematch_code?: string | null
           status?: Database["public"]["Enums"]["room_status"]
         }
         Relationships: [
@@ -868,6 +874,7 @@ export type Database = {
           started_at: string
         }[]
       }
+      new_room_code: { Args: never; Returns: string }
       ranked_enqueue: {
         Args: { p_puzzle?: Database["public"]["Enums"]["puzzle_t"] }
         Returns: string
@@ -878,12 +885,24 @@ export type Database = {
         Args: { p_format?: Database["public"]["Enums"]["room_format"] }
         Returns: string
       }
+      room_heartbeat: { Args: { p_code: string }; Returns: undefined }
       room_join: { Args: { p_code: string }; Returns: string }
       room_ready: {
         Args: { p_code: string; p_ready: boolean }
         Returns: boolean
       }
+      room_rematch: {
+        Args: { p_code: string; p_user: string }
+        Returns: string
+      }
       room_round_scramble: { Args: { p_round: string }; Returns: string }
+      room_set_format: {
+        Args: {
+          p_code: string
+          p_format: Database["public"]["Enums"]["room_format"]
+        }
+        Returns: undefined
+      }
       room_start_round: {
         Args: { p_code: string }
         Returns: {

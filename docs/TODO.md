@@ -12,6 +12,11 @@ Deferred work that isn't tied to a single phase. Remove items when done.
 - [ ] **Custom SMTP** (Resend / Postmark / SendGrid) before launch. Supabase's
   built-in sender allows only a few emails per hour.
 
+## Live rooms
+- [ ] **Guest → account upgrade** keeping the guest's user id (and their room
+  history): `supabase.auth.updateUser({ email })` on the anonymous session plus
+  handling the email-change confirmation link. Today guests just sign up fresh.
+
 ## Launch (Phase 8)
 - [ ] **Scramble pool refill cron.** Store the service role key in Vault as
   `service_role_key`, set `<SITE>` in the commented `vcl-scramble-refill` job

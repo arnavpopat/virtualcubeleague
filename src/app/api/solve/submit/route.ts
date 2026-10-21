@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { verify } from "@/engine";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { announceRoundProgress } from "@/lib/live/announce";
 import { matchSummary } from "@/lib/ranked/summary";
 import { createClient } from "@/lib/supabase/server";
 
@@ -90,6 +91,8 @@ export async function POST(request: Request) {
   const { data: solve } = await admin
     .from("solves").select("dnf, time_ms, qtm, tps").eq("participant_id", p.id).single();
   const match = p.match_id ? await matchSummary(admin, p.match_id, user.id) : undefined;
+  // Live round: tell the room (player_finished, then round/match results once resolved).
+  if (p.room_round_id) await announceRoundProgress(admin, p.room_round_id, user.id);
   return NextResponse.json({ solve, match });
 }
 
