@@ -1,0 +1,35 @@
+import { expect, test } from "@playwright/test";
+import { inverseOf, keysFor } from "./helpers";
+
+test("solo: scramble, solve by keyboard, timer stops itself", async ({ page }) => {
+  await page.goto("/solo");
+  await page.waitForFunction(() => window.__vcl !== undefined);
+  const phase = page.getByTestId("phase");
+  await expect(phase).toHaveAttribute("data-phase", "idle");
+
+  await page.keyboard.press("Space");
+  await expect(phase).toHaveAttribute("data-phase", "inspecting");
+  const scramble = (await page.getByTestId("scramble").textContent())?.trim() ?? "";
+  expect(scramble.split(" ")).toHaveLength(25);
+
+  for (const key of keysFor(inverseOf(scramble))) await page.keyboard.press(key);
+
+  await expect(phase).toHaveAttribute("data-phase", "done");
+  await expect(phase).toContainText("QTM");
+  await expect(page.getByTestId("timer")).toHaveText(/^\d+\.\d\d$/);
+  await expect(page.getByTestId("stats")).toContainText("solves1");
+  expect(await page.evaluate(() => window.__vcl?.facelets())).toMatch(/^U{9}R{9}F{9}D{9}L{9}B{9}$/);
+
+  // Locked after solving: more turns do nothing until the next scramble.
+  await page.keyboard.press("KeyI");
+  expect(await page.evaluate(() => window.__vcl?.facelets())).toMatch(/^U{9}R{9}F{9}D{9}L{9}B{9}$/);
+});
+
+test("solo: the cube can be turned freely while idle, Esc resets", async ({ page }) => {
+  await page.goto("/solo");
+  await page.waitForFunction(() => window.__vcl !== undefined);
+  await page.keyboard.press("KeyI"); // R
+  expect(await page.evaluate(() => window.__vcl?.facelets())).not.toMatch(/^U{9}R{9}F{9}D{9}L{9}B{9}$/);
+  await page.keyboard.press("Escape");
+  expect(await page.evaluate(() => window.__vcl?.facelets())).toMatch(/^U{9}R{9}F{9}D{9}L{9}B{9}$/);
+});

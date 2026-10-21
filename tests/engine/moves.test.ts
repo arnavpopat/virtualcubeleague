@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  ALL_MOVES, apply, applyAll, applyInPlace, fromFacelets, htm, invertMove, isMove, isSolved,
-  normalizeMove, parseAlg, permOf, qtm, solved, toFacelets,
+  ALL_MOVES, STICKER_NORMALS, STICKER_POSITIONS, apply, applyAll, applyInPlace, fromFacelets, htm,
+  invertMove, isMove, isSolved, moveGeometry, normalizeMove, parseAlg, permOf, qtm, solved, toFacelets,
 } from "@/engine";
 
 const state = (alg: string) => applyAll(solved(), parseAlg(alg));
@@ -97,6 +97,32 @@ describe("identities", () => {
     same("x", "R M' L'");
     same("y", "U E' D'");
     same("z", "F S B'");
+  });
+});
+
+describe("move geometry (for renderers)", () => {
+  it.each([
+    ["R", { axis: 0, sign: 1, depths: [1], turns: 1 }],
+    ["L'", { axis: 0, sign: -1, depths: [1], turns: -1 }],
+    ["r2", { axis: 0, sign: 1, depths: [0, 1], turns: 2 }],
+    ["M", { axis: 0, sign: -1, depths: [0], turns: 1 }],
+    ["Uw'", { axis: 1, sign: 1, depths: [0, 1], turns: -1 }],
+    ["z", { axis: 2, sign: 1, depths: [-1, 0, 1], turns: 1 }],
+  ])("%s", (m, g) => {
+    expect(moveGeometry(m)).toEqual(g);
+  });
+
+  it("matches each move's permutation: exactly the stickers in its layers move", () => {
+    for (const m of ALL_MOVES) {
+      const g = moveGeometry(m);
+      const perm = permOf(m);
+      for (let i = 0; i < 54; i++) {
+        const inLayers = g.depths.includes(g.sign * STICKER_POSITIONS[i][g.axis]);
+        const centerOfTurningFace = STICKER_POSITIONS[i].filter((c) => c === 0).length === 2 && STICKER_NORMALS[i][g.axis] !== 0;
+        if (!inLayers) expect(perm[i], `${m} moved sticker ${i}`).toBe(i);
+        else if (!centerOfTurningFace) expect(perm[i], `${m} left sticker ${i}`).not.toBe(i);
+      }
+    }
   });
 });
 

@@ -5,11 +5,21 @@ export default defineConfig({
   fullyParallel: true,
   retries: process.env.CI ? 2 : 0,
   use: {
-    baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3000",
+    // 3100, not 3000: another local app may own 3000, and reuseExistingServer would test it instead.
+    baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3100",
     trace: "on-first-retry",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    {
+      name: "chromium",
+      use: {
+        ...devices["Desktop Chrome"],
+        // Real GPU in headless mode for the perf test (docs/CUBE_ENGINE.md § 9).
+        launchOptions: { args: ["--enable-gpu", "--ignore-gpu-blocklist", "--use-angle=metal"] },
+      },
+    },
+  ],
   webServer: process.env.E2E_BASE_URL
     ? undefined
-    : { command: "pnpm dev", url: "http://localhost:3000", reuseExistingServer: true },
+    : { command: "pnpm exec next dev -p 3100", url: "http://localhost:3100", reuseExistingServer: true },
 });

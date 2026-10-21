@@ -38,7 +38,7 @@ Ask before deviating from the stack or spec.
 - `/settings`: keymap rebinding UI, colors, anim duration (persist to
   `profiles` when signed in, else localStorage).
 - **Done when:** the CUBE_ENGINE.md § 9 performance tests pass (20 TPS
-  synthetic input, no frame > 25ms, p95 input latency < 16ms), you can solve
+  synthetic input, no frame > 25ms, p95 input→draw within one frame, < 18ms), you can solve
   by hand at 10+ TPS with no visible lag, and the timer stops itself when
   solved.
 

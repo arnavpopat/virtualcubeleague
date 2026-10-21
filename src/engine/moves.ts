@@ -28,6 +28,10 @@ for (let face = 0; face < 6; face++) {
   }
 }
 
+/** Cubie position (x → R, y → U, z → F, each in {-1, 0, 1}) and outward normal of each sticker. */
+export const STICKER_POSITIONS: readonly Vec[] = STICKER_POS;
+export const STICKER_NORMALS: readonly Vec[] = STICKER_NORMAL;
+
 const stickerKey = (p: Vec, n: Vec): string => `${p[0]},${p[1]},${p[2]}|${n[0]},${n[1]},${n[2]}`;
 const STICKER_AT = new Map<string, number>(
   STICKER_POS.map((p, i) => [stickerKey(p, STICKER_NORMAL[i]), i]),
@@ -59,6 +63,13 @@ const BASE_MOVES: Record<string, BaseMove> = {
   x: { axis: 0, sign: 1, layers: "all" }, // follows R
   y: { axis: 1, sign: 1, layers: "all" }, // follows U
   z: { axis: 2, sign: 1, layers: "all" }, // follows F
+};
+
+const LAYER_DEPTHS: Record<LayerKind, readonly number[]> = {
+  face: [1],
+  wide: [0, 1],
+  slice: [0],
+  all: [-1, 0, 1],
 };
 
 function inLayer(depth: number, layers: LayerKind): boolean {
@@ -103,7 +114,20 @@ const compose = (p: Uint8Array, q: Uint8Array): Uint8Array => {
   return out;
 };
 
+/**
+ * For renderers: turn every cubie whose `sign * position[axis]` is in `depths`
+ * by `turns` quarter turns, clockwise as seen from the `sign` end of the axis
+ * (-1 = one quarter counter-clockwise).
+ */
+export interface MoveGeometry {
+  axis: 0 | 1 | 2;
+  sign: 1 | -1;
+  depths: readonly number[];
+  turns: 1 | 2 | -1;
+}
+
 const PERMS = new Map<Move, Uint8Array>();
+const GEOMETRY = new Map<Move, MoveGeometry>();
 const QTM = new Map<Move, number>();
 const HTM = new Map<Move, number>();
 for (const [name, base] of Object.entries(BASE_MOVES)) {
@@ -118,6 +142,12 @@ for (const [name, base] of Object.entries(BASE_MOVES)) {
   for (const suffix of ["", "'", "2"]) {
     QTM.set(name + suffix, suffix === "2" ? turns * 2 : turns);
     HTM.set(name + suffix, turns);
+    GEOMETRY.set(name + suffix, {
+      axis: base.axis,
+      sign: base.sign,
+      depths: LAYER_DEPTHS[base.layers],
+      turns: suffix === "2" ? 2 : suffix === "'" ? -1 : 1,
+    });
   }
 }
 
@@ -158,6 +188,10 @@ export function qtm(m: Move): 0 | 1 | 2 | 4 {
 /** Half-turn metric: rotations 0, face/wide 1, slices 2. */
 export function htm(m: Move): 0 | 1 | 2 {
   return (HTM.get(m) ?? HTM.get(normalizeMove(m))) as 0 | 1 | 2;
+}
+
+export function moveGeometry(m: Move): MoveGeometry {
+  return (GEOMETRY.get(m) ?? GEOMETRY.get(normalizeMove(m))) as MoveGeometry;
 }
 
 /** The move that undoes `m`. */
