@@ -1,0 +1,809 @@
+-- VirtualCubeLeague schema. Single source of truth.
+-- Copy into supabase/migrations/0001_init.sql and apply with `supabase db reset`.
+--
+-- Security model (see docs/ARCHITECTURE.md § 4):
+--   * RLS is enabled on every table.
+--   * Supabase grants anon/authenticated ALL on public tables by default, so we
+--     REVOKE table-wide access and GRANT back only safe columns. Column-level
+--     REVOKE alone does nothing while a table-wide grant exists.
+--   * Clients never write tables directly. Writes go through security definer
+--     functions (client RPCs) or service-role-only functions called from
+--     Next.js route handlers.
+--   * Postgres grants EXECUTE on functions to PUBLIC by default; every function
+--     below has explicit revoke/grant lines.
+
+create extension if not exists pg_cron;
+create extension if not exists pg_net;
+
+-- ===========================================================================
+-- Enums
+-- ===========================================================================
+create type puzzle_t     as enum ('333');
+create type match_status as enum ('open', 'both_claimed', 'resolved', 'bye', 'cancelled');
+create type room_status  as enum ('lobby', 'racing', 'finished', 'expired');
+create type room_format  as enum ('single', 'bo3', 'ao5');
+create type outcome_t    as enum ('win', 'loss', 'draw');
+
+-- ===========================================================================
+-- Tables (all tables first, then policies, so references always resolve)
+-- ===========================================================================
+create table profiles (
+  id                uuid primary key references auth.users(id) on delete cascade,
+  username          text check (username ~ '^[A-Za-z0-9_]{3,20}$'),  -- null for guests / unclaimed
+  is_guest          boolean not null default false,
+  rating            double precision not null default 1500,
+  rd                double precision not null default 350,
+  volatility        double precision not null default 0.06,
+  rating_updated_at timestamptz,
+  wins              int not null default 0,
+  losses            int not null default 0,
+  draws             int not null default 0,
+  best_single_ms    int,
+  keymap            jsonb,                                  -- null = cstimer default; { "<event.code>": "<move>" }
+  settings          jsonb not null default '{}'::jsonb,     -- colors, animation speed
+  is_admin          boolean not null default false,
+  created_at        timestamptz not null default now()
+);
+create unique index profiles_username_lower on profiles (lower(username));
+
+-- Scramble pool. Server-filled; never readable by clients.
+create table scrambles (
+  id         bigserial primary key,
+  puzzle     puzzle_t not null default '333',
+  scramble   text not null,
+  used       boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index scrambles_unused on scrambles (puzzle, id) where not used;
+
+-- Async ranked matches
+create table matches (
+  id          uuid primary key default gen_random_uuid(),
+  puzzle      puzzle_t not null default '333',
+  scramble    text not null,                               -- never client-readable; revealed via match_start()
+  status      match_status not null default 'open',
+  player_a    uuid not null references profiles(id),       -- creator
+  player_b    uuid references profiles(id),                -- claimer
+  rating_a    double precision not null,
+  rating_b    double precision,
+  winner      uuid references profiles(id),                -- null on draw / bye / cancel
+  created_at  timestamptz not null default now(),
+  claimed_at  timestamptz,
+  resolved_at timestamptz
+);
+create index matches_open     on matches (puzzle, created_at) where status = 'open';
+create index matches_player_a on matches (player_a);
+create index matches_player_b on matches (player_b);
+
+-- Live private rooms
+create table rooms (
+  id               uuid primary key default gen_random_uuid(),
+  code             text unique not null,
+  host             uuid not null references profiles(id),
+  format           room_format not null default 'single',
+  puzzle           puzzle_t not null default '333',
+  status           room_status not null default 'lobby',
+  max_players      int not null default 2,
+  created_at       timestamptz not null default now(),
+  last_activity_at timestamptz not null default now()
+);
+
+create table room_players (
+  room_id   uuid not null references rooms(id) on delete cascade,
+  user_id   uuid not null references profiles(id),
+  ready     boolean not null default false,
+  joined_at timestamptz not null default now(),
+  primary key (room_id, user_id)
+);
+create index room_players_user on room_players (user_id);
+
+create table room_rounds (
+  id          uuid primary key default gen_random_uuid(),
+  room_id     uuid not null references rooms(id) on delete cascade,
+  round_no    int not null,
+  scramble    text not null,                               -- never client-readable; via room_round_scramble() once starts_at passes
+  starts_at   timestamptz not null,                        -- inspection starts for everyone at this instant
+  winner      uuid references profiles(id),
+  resolved_at timestamptz,
+  unique (room_id, round_no)
+);
+
+-- One row per player per ranked match or live round. Creating it = scramble revealed = commitment.
+create table participants (
+  id            uuid primary key default gen_random_uuid(),
+  match_id      uuid references matches(id) on delete cascade,
+  room_round_id uuid references room_rounds(id) on delete cascade,
+  user_id       uuid not null references profiles(id),
+  started_at    timestamptz not null default now(),
+  deadline_at   timestamptz not null default now() + interval '10 minutes',
+  finished_at   timestamptz,
+  check ((match_id is null) <> (room_round_id is null))
+);
+create unique index participants_match_user on participants (match_id, user_id)      where match_id is not null;
+create unique index participants_round_user on participants (room_round_id, user_id) where room_round_id is not null;
+create index participants_pending on participants (deadline_at) where finished_at is null;
+
+create table solves (
+  id             uuid primary key default gen_random_uuid(),
+  participant_id uuid unique references participants(id) on delete cascade,  -- null for solo
+  match_id       uuid references matches(id) on delete cascade,              -- denormalized for RLS
+  room_round_id  uuid references room_rounds(id) on delete cascade,          -- denormalized for RLS
+  user_id        uuid not null references profiles(id),
+  puzzle         puzzle_t not null default '333',
+  scramble       text not null,
+  dnf            boolean not null default false,
+  time_ms        int,                                    -- null when dnf
+  qtm            int not null default 0,
+  htm            int not null default 0,
+  tps            double precision,
+  inspection_ms  int,
+  moves          jsonb not null default '[]'::jsonb,     -- MoveLog
+  flags          text[] not null default '{}',           -- anti-cheat; admin/service role only
+  mode           text not null check (mode in ('solo', 'ranked', 'live')),
+  created_at     timestamptz not null default now()
+);
+create index solves_user     on solves (user_id, created_at desc);
+create index solves_match    on solves (match_id) where match_id is not null;
+create index solves_round    on solves (room_round_id) where room_round_id is not null;
+create index solves_scramble on solves (user_id, scramble);
+create index solves_flagged  on solves (created_at desc) where cardinality(flags) > 0;
+
+create table rating_history (
+  id            bigserial primary key,
+  user_id       uuid not null references profiles(id),
+  match_id      uuid references matches(id),
+  outcome       outcome_t,
+  rating_before double precision not null,
+  rating_after  double precision not null,
+  rd_after      double precision not null,
+  created_at    timestamptz not null default now()
+);
+create index rating_history_user on rating_history (user_id, created_at desc);
+create index rating_history_recent on rating_history (created_at);
+
+-- ===========================================================================
+-- Profile lifecycle triggers
+-- ===========================================================================
+create or replace function handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into profiles (id, is_guest) values (new.id, coalesce(new.is_anonymous, false));
+  return new;
+end $$;
+create trigger on_auth_user_created after insert on auth.users
+  for each row execute function handle_new_user();
+
+-- Guest upgraded to a full account
+create or replace function handle_user_upgraded() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  update profiles set is_guest = coalesce(new.is_anonymous, false) where id = new.id;
+  return new;
+end $$;
+create trigger on_auth_user_upgraded after update of is_anonymous on auth.users
+  for each row execute function handle_user_upgraded();
+
+-- ===========================================================================
+-- RLS helper (security definer avoids recursive policies on room_players)
+-- ===========================================================================
+create or replace function is_room_member(p_room uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from room_players where room_id = p_room and user_id = auth.uid());
+$$;
+
+-- ===========================================================================
+-- RLS + grants
+-- ===========================================================================
+alter table profiles       enable row level security;
+alter table scrambles      enable row level security;
+alter table matches        enable row level security;
+alter table rooms          enable row level security;
+alter table room_players   enable row level security;
+alter table room_rounds    enable row level security;
+alter table participants   enable row level security;
+alter table solves         enable row level security;
+alter table rating_history enable row level security;
+
+revoke all on profiles, scrambles, matches, rooms, room_players, room_rounds,
+              participants, solves, rating_history from anon, authenticated;
+revoke all on sequence scrambles_id_seq, rating_history_id_seq from anon, authenticated;
+
+-- profiles: public read; owner may update only these columns
+grant select on profiles to anon, authenticated;
+grant update (username, keymap, settings) on profiles to authenticated;
+create policy profiles_read on profiles for select using (true);
+create policy profiles_update_own on profiles for update
+  using (id = auth.uid()) with check (id = auth.uid());
+
+-- scrambles: no grants, no policies
+
+-- matches: own matches, every column except scramble
+grant select (id, puzzle, status, player_a, player_b, rating_a, rating_b, winner,
+              created_at, claimed_at, resolved_at) on matches to authenticated;
+create policy matches_read_own on matches for select
+  using (player_a = auth.uid() or player_b = auth.uid());
+
+-- rooms / players / rounds: members only
+grant select on rooms, room_players to authenticated;
+grant select (id, room_id, round_no, starts_at, winner, resolved_at) on room_rounds to authenticated;
+create policy rooms_read_members        on rooms        for select using (is_room_member(id));
+create policy room_players_read_members on room_players for select using (is_room_member(room_id));
+create policy room_rounds_read_members  on room_rounds  for select
+  using (is_room_member(room_id) and starts_at <= now());
+
+-- participants: own rows
+grant select on participants to authenticated;
+create policy participants_read_own on participants for select using (user_id = auth.uid());
+
+-- solves: every column except flags. Own solves always; opponents' once resolved (replays).
+grant select (id, participant_id, match_id, room_round_id, user_id, puzzle, scramble, dnf,
+              time_ms, qtm, htm, tps, inspection_ms, moves, mode, created_at) on solves to authenticated;
+create policy solves_read_own on solves for select using (user_id = auth.uid());
+create policy solves_read_resolved_match on solves for select using (
+  match_id is not null and exists (
+    select 1 from matches m where m.id = solves.match_id and m.status = 'resolved'))  -- matches RLS limits to own matches
+;
+create policy solves_read_resolved_round on solves for select using (
+  room_round_id is not null and exists (
+    select 1 from room_rounds rr where rr.id = solves.room_round_id and rr.resolved_at is not null))  -- room_rounds RLS limits to members
+;
+
+-- rating history: public
+grant select on rating_history to anon, authenticated;
+create policy rating_history_read on rating_history for select using (true);
+
+-- RD grows with inactivity (c = 34.6 per day). Uses now(), so STABLE, not immutable.
+create or replace function effective_rd(rd double precision, updated_at timestamptz) returns double precision
+language sql stable as $$
+  select case when updated_at is null then rd
+    else least(350, sqrt(rd*rd + 34.6*34.6 * extract(epoch from (now() - updated_at)) / 86400.0)) end;
+$$;
+
+-- ===========================================================================
+-- Views
+-- ===========================================================================
+create view my_matches with (security_invoker = true) as
+  select m.id, m.puzzle, m.status, m.player_a, m.player_b, m.rating_a, m.rating_b,
+         m.winner, m.created_at, m.claimed_at, m.resolved_at,
+         p.id          as my_participant_id,
+         p.started_at  as my_started_at,
+         p.finished_at as my_finished_at
+  from matches m
+  left join participants p on p.match_id = m.id and p.user_id = auth.uid()
+  where m.player_a = auth.uid() or m.player_b = auth.uid();
+
+create view leaderboard_all_time with (security_invoker = true) as
+  select id as user_id, username, rating, rd, wins, losses, draws, best_single_ms
+  from profiles
+  where username is not null and effective_rd(rd, rating_updated_at) < 110   -- inactive players drop off
+  order by rating desc
+  limit 100;
+
+-- Weekly = biggest rating gain over the last 7 days, minimum 5 ranked matches.
+create view leaderboard_weekly with (security_invoker = true) as
+  select p.id as user_id, p.username, p.rating, p.rd, w.games, w.gain
+  from profiles p
+  join (select user_id, count(*) as games, sum(rating_after - rating_before) as gain
+          from rating_history
+         where created_at > now() - interval '7 days'
+         group by user_id) w on w.user_id = p.id
+  where p.username is not null and effective_rd(p.rd, p.rating_updated_at) < 110 and w.games >= 5
+  order by w.gain desc
+  limit 100;
+
+revoke all on my_matches, leaderboard_all_time, leaderboard_weekly from anon, authenticated;
+grant select on my_matches to authenticated;
+grant select on leaderboard_all_time, leaderboard_weekly to anon, authenticated;
+
+-- ===========================================================================
+-- Glicko-2 (see docs/RATING.md)
+-- ===========================================================================
+create or replace function glicko2_f(x double precision, delta double precision, phi double precision,
+  v double precision, a double precision, tau double precision) returns double precision
+language sql immutable as $$
+  select (exp(x) * (delta*delta - phi*phi - v - exp(x))) / (2 * power(phi*phi + v + exp(x), 2))
+       - (x - a) / (tau*tau);
+$$;
+
+create or replace function glicko2_update(
+  r double precision, rd double precision, sigma double precision,
+  rj double precision, rdj double precision, s double precision,
+  out r_new double precision, out rd_new double precision, out sigma_new double precision
+) language plpgsql immutable set search_path = public as $$
+declare
+  tau   constant double precision := 0.5;
+  scale constant double precision := 173.7178;
+  eps   constant double precision := 1e-6;
+  mu   double precision := (r - 1500) / scale;
+  phi  double precision := rd / scale;
+  muj  double precision := (rj - 1500) / scale;
+  phij double precision := rdj / scale;
+  g double precision; e double precision; v double precision; delta double precision;
+  a double precision; aa double precision; bb double precision; c double precision;
+  fa double precision; fb double precision; fc double precision; k int;
+  phistar double precision; phinew double precision; munew double precision;
+begin
+  g := 1 / sqrt(1 + 3 * phij * phij / (pi() * pi()));
+  e := 1 / (1 + exp(-g * (mu - muj)));
+  v := 1 / (g * g * e * (1 - e));
+  delta := v * g * (s - e);
+  a := ln(sigma * sigma);
+  aa := a;
+  if delta * delta > phi * phi + v then
+    bb := ln(delta * delta - phi * phi - v);
+  else
+    k := 1;
+    while glicko2_f(a - k * tau, delta, phi, v, a, tau) < 0 loop k := k + 1; end loop;
+    bb := a - k * tau;
+  end if;
+  fa := glicko2_f(aa, delta, phi, v, a, tau);
+  fb := glicko2_f(bb, delta, phi, v, a, tau);
+  while abs(bb - aa) > eps loop
+    c  := aa + (aa - bb) * fa / (fb - fa);
+    fc := glicko2_f(c, delta, phi, v, a, tau);
+    if fc * fb <= 0 then aa := bb; fa := fb; else fa := fa / 2; end if;
+    bb := c; fb := fc;
+  end loop;
+  sigma_new := exp(aa / 2);
+  phistar   := sqrt(phi * phi + sigma_new * sigma_new);
+  phinew    := 1 / sqrt(1 / (phistar * phistar) + 1 / v);
+  munew     := mu + phinew * phinew * g * (s - e);
+  r_new     := munew * scale + 1500;
+  rd_new    := least(350, greatest(30, phinew * scale));
+end $$;
+
+
+-- ===========================================================================
+-- Internal: resolution (service role / other functions only)
+-- ===========================================================================
+create or replace function resolve_match_if_ready(p_match uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  m matches%rowtype; sa solves%rowtype; sb solves%rowtype;
+  score_a double precision;
+  ra double precision; rda double precision; va double precision;
+  rb double precision; rdb double precision; vb double precision;
+  na record; nb record; w uuid;
+begin
+  -- Row lock serializes concurrent submits: the second waiter re-reads after the first commits.
+  select * into m from matches where id = p_match for update;
+  if not found or m.status <> 'both_claimed' then return; end if;
+  select * into sa from solves where match_id = p_match and user_id = m.player_a;
+  select * into sb from solves where match_id = p_match and user_id = m.player_b;
+  if sa.id is null or sb.id is null then return; end if;
+
+  score_a := case
+    when sa.dnf and sb.dnf then 0.5
+    when sa.dnf then 0
+    when sb.dnf then 1
+    when abs(sa.time_ms - sb.time_ms) <= 10 then 0.5
+    when sa.time_ms < sb.time_ms then 1
+    else 0 end;
+  w := case when score_a = 1 then m.player_a when score_a = 0 then m.player_b end;
+
+  -- Lock both profiles in id order. Locking player_a then player_b could deadlock when two matches
+  -- with the same players in swapped roles resolve at once.
+  perform 1 from profiles where id in (m.player_a, m.player_b) order by id for update;
+  select rating, effective_rd(rd, rating_updated_at), volatility into ra, rda, va from profiles where id = m.player_a;
+  select rating, effective_rd(rd, rating_updated_at), volatility into rb, rdb, vb from profiles where id = m.player_b;
+  -- Both updates use pre-match values.
+  select * into na from glicko2_update(ra, rda, va, rb, rdb, score_a);
+  select * into nb from glicko2_update(rb, rdb, vb, ra, rda, 1 - score_a);
+
+  update profiles set rating = na.r_new, rd = na.rd_new, volatility = na.sigma_new, rating_updated_at = now(),
+    wins = wins + (score_a = 1)::int, losses = losses + (score_a = 0)::int, draws = draws + (score_a = 0.5)::int
+   where id = m.player_a;
+  update profiles set rating = nb.r_new, rd = nb.rd_new, volatility = nb.sigma_new, rating_updated_at = now(),
+    wins = wins + (score_a = 0)::int, losses = losses + (score_a = 1)::int, draws = draws + (score_a = 0.5)::int
+   where id = m.player_b;
+
+  insert into rating_history (user_id, match_id, outcome, rating_before, rating_after, rd_after) values
+    (m.player_a, p_match, (case score_a when 1 then 'win' when 0 then 'loss' else 'draw' end)::outcome_t, ra, na.r_new, na.rd_new),
+    (m.player_b, p_match, (case score_a when 0 then 'win' when 1 then 'loss' else 'draw' end)::outcome_t, rb, nb.r_new, nb.rd_new);
+
+  update matches set status = 'resolved', winner = w, resolved_at = now() where id = p_match;
+end $$;
+
+create or replace function resolve_round_if_ready(p_round uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  rr room_rounds%rowtype; rm rooms%rowtype;
+  total int; done_cnt int; w uuid; t1 int; t2 int; n int; complete boolean;
+begin
+  select * into rr from room_rounds where id = p_round for update;   -- serializes concurrent submits
+  if not found or rr.resolved_at is not null then return; end if;
+  select count(*), count(finished_at) into total, done_cnt from participants where room_round_id = p_round;
+  if total < 2 or done_cnt < total then return; end if;
+
+  select user_id, time_ms into w, t1 from solves
+   where room_round_id = p_round and not dnf order by time_ms limit 1;
+  select time_ms into t2 from solves
+   where room_round_id = p_round and not dnf order by time_ms offset 1 limit 1;
+  if t2 is not null and t2 - t1 <= 10 then w := null; end if;          -- within 0.01s = draw
+  update room_rounds set winner = w, resolved_at = now() where id = p_round;
+
+  select * into rm from rooms where id = rr.room_id for update;
+  select count(*) into n from room_rounds where room_id = rm.id and resolved_at is not null;
+  complete := case rm.format
+    when 'single' then n >= 1
+    when 'ao5'    then n >= 5
+    else n >= 3 or exists (select 1 from room_rounds where room_id = rm.id and winner is not null
+                           group by winner having count(*) >= 2)                -- bo3: first to 2
+  end;
+  update rooms set status = (case when complete then 'finished' else 'lobby' end)::room_status,
+                   last_activity_at = now()
+   where id = rm.id;
+  -- The calling route handler broadcasts round_result / match_result.
+end $$;
+
+-- Submit a verified solve. Called ONLY by the server (service role) after engine verification,
+-- and by housekeeping() for timeouts.
+create or replace function solve_submit(
+  p_participant uuid, p_dnf boolean, p_time_ms int, p_qtm int, p_htm int,
+  p_inspection_ms int, p_moves jsonb, p_flags text[]
+) returns uuid language plpgsql security definer set search_path = public as $$
+declare p participants%rowtype; sv uuid; scr text; puz puzzle_t; md text;
+begin
+  select * into p from participants where id = p_participant for update;
+  if not found then raise exception 'no participant'; end if;
+  if p.finished_at is not null then raise exception 'already submitted'; end if;
+
+  if not p_dnf and now() > p.deadline_at then          -- late submissions count as DNF
+    p_dnf := true; p_time_ms := null; p_flags := array_append(coalesce(p_flags, '{}'), 'LATE');
+  end if;
+  -- Inspection is enforced here, never trusted from the client: reveal (started_at) to submit,
+  -- minus the solve itself, may not exceed 15s inspection + 5s slack for network / cold starts.
+  if not p_dnf and extract(epoch from (now() - p.started_at)) * 1000 - p_time_ms > 15000 + 5000 then
+    p_dnf := true; p_flags := array_append(coalesce(p_flags, '{}'), 'INSPECTION');
+  end if;
+  if p_dnf then p_time_ms := null; end if;
+
+  if p.match_id is not null then
+    select scramble, puzzle into scr, puz from matches where id = p.match_id;
+    md := 'ranked';
+  else
+    select rr.scramble, r.puzzle into scr, puz
+      from room_rounds rr join rooms r on r.id = rr.room_id where rr.id = p.room_round_id;
+    md := 'live';
+  end if;
+
+  insert into solves (participant_id, match_id, room_round_id, user_id, puzzle, scramble, dnf, time_ms,
+                      qtm, htm, tps, inspection_ms, moves, flags, mode)
+  values (p.id, p.match_id, p.room_round_id, p.user_id, puz, scr, p_dnf, p_time_ms,
+          coalesce(p_qtm, 0), coalesce(p_htm, 0),
+          case when p_dnf or coalesce(p_time_ms, 0) = 0 then null else p_qtm / (p_time_ms / 1000.0) end,
+          p_inspection_ms, coalesce(p_moves, '[]'::jsonb), coalesce(p_flags, '{}'), md)
+  returning id into sv;
+
+  update participants set finished_at = now() where id = p.id;
+
+  if p.match_id is not null then perform resolve_match_if_ready(p.match_id);
+  else perform resolve_round_if_ready(p.room_round_id); end if;
+  -- After resolving: resolution locks both profiles in id order, so touching our own profile
+  -- first would reintroduce the deadlock.
+  if not p_dnf then
+    update profiles set best_single_ms = least(coalesce(best_single_ms, p_time_ms), p_time_ms) where id = p.user_id;
+  end if;
+  return sv;
+end $$;
+
+-- Solo solve (signed-in users). Called ONLY by the server after verification.
+create or replace function solo_submit(
+  p_user uuid, p_scramble text, p_time_ms int, p_qtm int, p_htm int,
+  p_inspection_ms int, p_moves jsonb, p_flags text[]
+) returns uuid language plpgsql security definer set search_path = public as $$
+declare sv uuid;
+begin
+  insert into solves (user_id, scramble, dnf, time_ms, qtm, htm, tps, inspection_ms, moves, flags, mode)
+  values (p_user, p_scramble, false, p_time_ms, p_qtm, p_htm,
+          case when p_time_ms > 0 then p_qtm / (p_time_ms / 1000.0) end,
+          p_inspection_ms, p_moves, coalesce(p_flags, '{}'), 'solo')
+  returning id into sv;
+  return sv;
+end $$;
+
+-- ===========================================================================
+-- Client RPCs: async ranked
+-- ===========================================================================
+-- Join an open match near my rating, or create one. Returns match id (never the scramble).
+create or replace function ranked_enqueue(p_puzzle puzzle_t default '333')
+returns uuid language plpgsql security definer set search_path = public as $$
+declare
+  me uuid := auth.uid();
+  my_rating double precision;
+  last_opp uuid;
+  m_id uuid;
+  s_id bigint; s_text text;
+begin
+  if me is null then raise exception 'not authenticated'; end if;
+  if coalesce((select is_guest from profiles where id = me), true) then
+    raise exception 'guests cannot play ranked';
+  end if;
+  perform pg_advisory_xact_lock(hashtext('enqueue:' || me::text));   -- no double-click races
+
+  -- Idempotent: return a match I'm in but haven't finished.
+  select m.id into m_id from matches m
+   where m.status in ('open', 'both_claimed') and (m.player_a = me or m.player_b = me)
+     and not exists (select 1 from participants p
+                      where p.match_id = m.id and p.user_id = me and p.finished_at is not null)
+   order by m.created_at limit 1;
+  if m_id is not null then return m_id; end if;
+
+  select rating into my_rating from profiles where id = me;
+  select case when m.player_a = me then m.player_b else m.player_a end into last_opp
+    from matches m where (m.player_a = me or m.player_b = me) and m.status = 'resolved'
+   order by m.resolved_at desc limit 1;
+
+  -- Claim an open match whose creator has pressed Start. The creator may be mid-solve,
+  -- finished, or DNF (abandoned); the claimer can't tell and sees the result afterwards.
+  -- Abandoning therefore costs rating, like in online chess.
+  select m.id into m_id from matches m
+   where m.puzzle = p_puzzle and m.status = 'open' and m.player_a <> me
+     and (last_opp is null or m.player_a <> last_opp)
+     and exists (select 1 from participants p where p.match_id = m.id and p.user_id = m.player_a)
+     and abs(m.rating_a - my_rating) <=
+         least(600, 100 + 50 * floor(extract(epoch from (now() - m.created_at)) / 600))
+     and not exists (select 1 from solves sv where sv.user_id = me and sv.scramble = m.scramble)
+   order by abs(m.rating_a - my_rating), m.created_at
+   limit 1
+   for update of m skip locked;
+
+  if m_id is not null then
+    update matches set player_b = me, rating_b = my_rating, status = 'both_claimed', claimed_at = now()
+     where id = m_id;
+    return m_id;
+  end if;
+
+  -- Otherwise create a new match from the pool.
+  select id, scramble into s_id, s_text from scrambles
+   where puzzle = p_puzzle and not used order by id limit 1 for update skip locked;
+  if s_id is null then raise exception 'scramble pool empty'; end if;
+  update scrambles set used = true where id = s_id;
+
+  insert into matches (puzzle, scramble, player_a, rating_a) values (p_puzzle, s_text, me, my_rating)
+  returning id into m_id;
+  return m_id;
+end $$;
+
+-- Reveal the scramble. Creates the participant row: this is the commitment.
+-- Can only be called once per player per match; a second call (refresh, new tab) fails,
+-- and the abandoned solve becomes a DNF at its deadline.
+create or replace function match_start(p_match uuid)
+returns table (participant_id uuid, scramble text, started_at timestamptz)
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); m matches%rowtype; pid uuid; st timestamptz;
+begin
+  select * into m from matches where id = p_match for update;
+  -- IS DISTINCT FROM: player_b is NULL on an open match, and NULL <> me is NULL, not true.
+  if not found or me is null
+     or (m.player_a is distinct from me and m.player_b is distinct from me) then
+    raise exception 'not your match';
+  end if;
+  if m.status not in ('open', 'both_claimed') then raise exception 'match not startable'; end if;
+  if exists (select 1 from participants p where p.match_id = p_match and p.user_id = me) then
+    raise exception 'already started';
+  end if;
+  insert into participants as pr (match_id, user_id) values (p_match, me)
+  returning pr.id, pr.started_at into pid, st;
+  return query select pid, m.scramble, st;
+end $$;
+
+-- ===========================================================================
+-- Client RPCs: live rooms
+-- ===========================================================================
+create or replace function room_create(p_format room_format default 'single')
+returns text language plpgsql security definer set search_path = public as $$
+declare
+  me uuid := auth.uid();
+  alphabet constant text := 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';   -- 31 chars, no 0/O/1/I/L
+  b bytea; c text; rid uuid;
+begin
+  if me is null then raise exception 'not authenticated'; end if;
+  if coalesce((select is_guest from profiles where id = me), true) then
+    raise exception 'guests cannot create rooms';
+  end if;
+  if (select count(*) from rooms where host = me and created_at > now() - interval '1 hour') >= 10 then
+    raise exception 'rate limited';
+  end if;
+  loop
+    b := uuid_send(gen_random_uuid());           -- bytes 0..5 of a v4 UUID are fully random
+    c := '';
+    for i in 0..5 loop
+      c := c || substr(alphabet, (get_byte(b, i) % 31) + 1, 1);
+    end loop;
+    exit when not exists (select 1 from rooms where code = c);
+  end loop;
+  insert into rooms (code, host, format) values (c, me, p_format) returning id into rid;
+  insert into room_players (room_id, user_id) values (rid, me);
+  return c;
+end $$;
+
+-- Guests (anonymous auth) may join.
+create or replace function room_join(p_code text) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); r rooms%rowtype; n int;
+begin
+  if me is null then raise exception 'not authenticated'; end if;
+  select * into r from rooms where code = upper(p_code) for update;
+  if not found or r.status = 'expired' then raise exception 'room not found'; end if;
+  if exists (select 1 from room_players where room_id = r.id and user_id = me) then return r.id; end if;
+  if r.status <> 'lobby' then raise exception 'room closed'; end if;
+  select count(*) into n from room_players where room_id = r.id;
+  if n >= r.max_players then raise exception 'room full'; end if;
+  insert into room_players (room_id, user_id) values (r.id, me);
+  update rooms set last_activity_at = now() where id = r.id;
+  return r.id;
+end $$;
+
+-- Returns true when everyone is ready; the client then calls POST /api/room/start.
+create or replace function room_ready(p_code text, p_ready boolean) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); rid uuid; all_ready boolean;
+begin
+  select id into rid from rooms where code = upper(p_code) and status = 'lobby';
+  if rid is null then raise exception 'room not in lobby'; end if;
+  update room_players set ready = p_ready where room_id = rid and user_id = me;
+  if not found then raise exception 'not a member'; end if;
+  update rooms set last_activity_at = now() where id = rid;
+  select count(*) >= 2 and bool_and(ready) into all_ready from room_players where room_id = rid;
+  return coalesce(all_ready, false);
+end $$;
+
+-- Server only (POST /api/room/start): create the next round, everyone inspects from starts_at.
+create or replace function room_start_round(p_code text) returns room_rounds
+language plpgsql security definer set search_path = public as $$
+declare r rooms%rowtype; s_id bigint; s_text text; rr room_rounds%rowtype; n int;
+begin
+  select * into r from rooms where code = upper(p_code) for update;
+  if not found or r.status <> 'lobby' then raise exception 'room not in lobby'; end if;
+  if not (select count(*) >= 2 and bool_and(ready) from room_players where room_id = r.id) then
+    raise exception 'not all ready';
+  end if;
+  select id, scramble into s_id, s_text from scrambles
+   where puzzle = r.puzzle and not used order by id limit 1 for update skip locked;
+  if s_id is null then raise exception 'scramble pool empty'; end if;
+  update scrambles set used = true where id = s_id;
+
+  select coalesce(max(round_no), 0) + 1 into n from room_rounds where room_id = r.id;
+  insert into room_rounds (room_id, round_no, scramble, starts_at)
+  values (r.id, n, s_text, now() + interval '3 seconds')
+  returning * into rr;
+  insert into participants (room_round_id, user_id, started_at, deadline_at)
+    select rr.id, user_id, rr.starts_at, rr.starts_at + interval '10 minutes'
+      from room_players where room_id = r.id;
+  update rooms set status = 'racing', last_activity_at = now() where id = r.id;
+  update room_players set ready = false where room_id = r.id;
+  return rr;
+end $$;
+
+-- Client RPC: the round's scramble, refused until starts_at so nobody sees it during the countdown.
+-- Clients call it at starts_at (server-time corrected) and retry every 50ms on 'too early'.
+create or replace function room_round_scramble(p_round uuid) returns text
+language plpgsql stable security definer set search_path = public as $$
+declare rr room_rounds%rowtype;
+begin
+  select * into rr from room_rounds where id = p_round;
+  if not found or not exists (select 1 from participants
+                               where room_round_id = p_round and user_id = auth.uid()) then
+    raise exception 'not your round';
+  end if;
+  if now() < rr.starts_at then raise exception 'too early'; end if;
+  return rr.scramble;
+end $$;
+
+-- ===========================================================================
+-- Housekeeping (pg_cron, every minute)
+-- ===========================================================================
+create or replace function housekeeping() returns void
+language plpgsql security definer set search_path = public as $$
+declare p record; ab record; r double precision; rdx double precision; vol double precision; nr record;
+begin
+  -- 1. DNF anyone past their deadline (abandoned tab, refresh, never submitted).
+  for p in select id from participants where finished_at is null and deadline_at < now() loop
+    perform solve_submit(p.id, true, null, 0, 0, null, '[]'::jsonb, array['TIMEOUT']);
+  end loop;
+
+  -- 2. Creator never pressed Start within 10 min: they never saw a scramble, so cancel.
+  --    (A creator who started and then DNF'd stays in the pool and can be claimed.)
+  update matches m set status = 'cancelled', resolved_at = now()
+   where m.status = 'open' and m.created_at < now() - interval '10 minutes'
+     and not exists (select 1 from participants pa where pa.match_id = m.id and pa.user_id = m.player_a);
+
+  -- 3. Claimer never pressed Start within 10 min: release the claim (they never saw the scramble).
+  update matches m set player_b = null, rating_b = null, status = 'open', claimed_at = null
+   where m.status = 'both_claimed' and m.claimed_at < now() - interval '10 minutes'
+     and not exists (select 1 from participants pb where pb.match_id = m.id and pb.user_id = m.player_b);
+
+  -- 4. Open matches nobody claimed in 24h become byes.
+  --    A creator who DNF'd still loses rating, as a loss to a same-rated provisional opponent
+  --    (RD 350), so abandoning a bad scramble is never free.
+  for ab in select mt.id, mt.player_a from matches mt
+            where mt.status = 'open' and mt.created_at < now() - interval '24 hours'
+              and exists (select 1 from solves s where s.match_id = mt.id and s.user_id = mt.player_a and s.dnf)
+            for update skip locked loop
+    select rating, effective_rd(rd, rating_updated_at), volatility into r, rdx, vol
+      from profiles where id = ab.player_a for update;
+    select * into nr from glicko2_update(r, rdx, vol, r, 350, 0);
+    update profiles set rating = nr.r_new, rd = nr.rd_new, volatility = nr.sigma_new,
+                        rating_updated_at = now(), losses = losses + 1
+     where id = ab.player_a;
+    insert into rating_history (user_id, match_id, outcome, rating_before, rating_after, rd_after)
+    values (ab.player_a, ab.id, 'loss', r, nr.r_new, nr.rd_new);
+  end loop;
+  --    Otherwise no rating change, and the creator's solve counts as a solo solve.
+  with b as (
+    update matches set status = 'bye', resolved_at = now()
+     where status = 'open' and created_at < now() - interval '24 hours'
+    returning id)
+  update solves s set mode = 'solo' from b where s.match_id = b.id and not s.dnf;
+
+  -- 5. Expire idle rooms.
+  update rooms set status = 'expired'
+   where status <> 'expired' and last_activity_at < now() - interval '2 hours';
+end $$;
+
+-- ===========================================================================
+-- Realtime authorization (live room channels)
+-- ===========================================================================
+-- Room channels are private: supabase.channel(`room:${code}`, { config: { private: true } }).
+-- Members may receive broadcasts and presence on their room's topic and track their own presence.
+-- There is no insert policy for broadcasts, so clients can't send round_start / round_result;
+-- only the server (service role, bypasses RLS) can. Also turn OFF "Allow public access" in the
+-- project's Realtime settings, or a client could open a public channel with the same name.
+create or replace function is_room_member_code(p_code text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from rooms r join room_players rp on rp.room_id = r.id
+                  where r.code = upper(p_code) and rp.user_id = auth.uid());
+$$;
+
+create policy room_members_receive on realtime.messages for select to authenticated
+  using (realtime.topic() like 'room:%'
+         and realtime.messages.extension in ('broadcast', 'presence')
+         and public.is_room_member_code(split_part(realtime.topic(), ':', 2)));
+create policy room_members_track_presence on realtime.messages for insert to authenticated
+  with check (realtime.topic() like 'room:%'
+              and realtime.messages.extension = 'presence'
+              and public.is_room_member_code(split_part(realtime.topic(), ':', 2)));
+
+-- ===========================================================================
+-- Function privileges
+-- ===========================================================================
+revoke execute on all functions in schema public from public, anon, authenticated;
+
+-- Client-callable
+grant execute on function ranked_enqueue(puzzle_t), match_start(uuid),
+  room_create(room_format), room_join(text), room_ready(text, boolean), room_round_scramble(uuid)
+  to authenticated;
+-- Used inside RLS policies, so the querying role needs it
+grant execute on function is_room_member(uuid), is_room_member_code(text) to anon, authenticated;
+-- Used by the leaderboard views (security_invoker), so the querying role needs it
+grant execute on function effective_rd(double precision, timestamptz) to anon, authenticated;
+-- Server only (route handlers with the service role key)
+grant execute on function solve_submit(uuid, boolean, int, int, int, int, jsonb, text[]),
+  solo_submit(uuid, text, int, int, int, int, jsonb, text[]),
+  room_start_round(text), housekeeping()
+  to service_role;
+
+-- ===========================================================================
+-- Realtime: Postgres Changes
+-- ===========================================================================
+-- Result toasts subscribe to INSERTs on their own rating_history rows (filter user_id=eq.<me>):
+-- every resolved ranked match writes one per player. Never publish matches, solves or room_rounds;
+-- they hold scrambles, flags and unresolved solves.
+alter publication supabase_realtime add table rating_history;
+
+-- ===========================================================================
+-- Cron
+-- ===========================================================================
+select cron.schedule('vcl-housekeeping', '* * * * *', $$select public.housekeeping()$$);
+
+-- Scramble pool refill: ping the Edge Function when the pool is low.
+-- Replace <PROJECT_REF> and store the service key in Vault before enabling.
+-- select cron.schedule('vcl-scramble-refill', '*/5 * * * *', $$
+--   select net.http_post(
+--     url := 'https://<PROJECT_REF>.supabase.co/functions/v1/scramble',
+--     headers := jsonb_build_object('Authorization', 'Bearer ' ||
+--       (select decrypted_secret from vault.decrypted_secrets where name = 'service_role_key')),
+--     body := jsonb_build_object('count', 100))
+--   where (select count(*) from scrambles where not used) < 500;
+-- $$);

@@ -62,10 +62,18 @@ pnpm test:watch
 pnpm e2e              # playwright test
 pnpm lint
 pnpm typecheck        # tsc --noEmit
-supabase start        # local Supabase (Docker)
-supabase db reset     # re-apply supabase/schema.sql + seed
-pnpm gen:types        # supabase gen types typescript --local > src/lib/database.types.ts
+pnpm test:db          # schema tests on a THROWAWAY plain Postgres (PG* env vars), never Supabase
+supabase db push      # apply new migrations to the linked hosted project
+pnpm gen:types        # supabase gen types typescript --linked > src/lib/database.types.ts
 ```
+
+Supabase is a **hosted** dev project (ref `cdjdsyqairsvtnbborxx`, linked via
+`supabase link`), not local Docker. Keys live in `.env.local` (git-ignored).
+Schema changes: edit `supabase/schema.sql`, add a new timestamped file in
+`supabase/migrations/` with just the change, run `pnpm test:db`, then
+`supabase db push`. Never edit a migration that has already been pushed.
+`supabase db reset --linked` wipes the hosted DB; only while it holds no
+real data. Port 3000 may be taken by another local app; use `next dev -p 3100`.
 
 ## Project layout
 

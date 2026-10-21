@@ -9,13 +9,14 @@ Ask before deviating from the stack or spec.
 - Add vitest, playwright, `@supabase/supabase-js`, `@supabase/ssr`, `three`,
   `@types/three`, `zod`.
 - `supabase init`, copy `supabase/schema.sql` into
-  `supabase/migrations/0001_init.sql` (keep `schema.sql` as the readable
-  source; regenerate the migration from it when it changes).
-- `supabase start`, `supabase db reset`, `pnpm gen:types`.
+  `supabase/migrations/20261021000000_init.sql` (keep `schema.sql` as the
+  readable source; later changes go in new timestamped migrations).
+- Hosted project: `supabase link`, `supabase db push`, `pnpm gen:types`.
 - Run `tests/db/run.sh` (see the header of that file) and confirm every line
   is PASS.
 - Scripts in `package.json` as listed in `CLAUDE.md`.
-- **Done when:** `pnpm dev` shows a page and `supabase status` is healthy.
+- **Done when:** `pnpm dev` shows a page, the migration is pushed to the
+  hosted project, and `pnpm gen:types` produces `src/lib/database.types.ts`.
 
 ## Phase 1 — Engine (no UI)
 - `src/engine/cube.ts`, `moves.ts`, `scramble.ts`, `log.ts`, `verify.ts`,
