@@ -57,6 +57,7 @@ export function SignInForm({ next }: { next: string }) {
     });
     setBusy(false);
     if (err?.status === 429) setError("Too many emails sent. Wait a minute and try again.");
+    else if ((err?.status ?? 0) >= 500) setError("We couldn't send the email just now. Try again in a minute.");
     else setNotice("If that email has an account, we sent a link to reset the password.");
   };
 

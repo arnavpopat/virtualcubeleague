@@ -29,6 +29,7 @@ export function RegisterForm({ next, confirmEmail }: { next: string; confirmEmai
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const [slow, setSlow] = useState(false);
 
   // Live availability check (debounced).
   useEffect(() => {
@@ -56,6 +57,8 @@ export function RegisterForm({ next, confirmEmail }: { next: string; confirmEmai
       return;
     }
     setBusy(true);
+    // Sign-up waits for the confirmation email to be handed to the mail server; say so if that's slow.
+    const slowTimer = setTimeout(() => setSlow(true), 8000);
     const { data, error: err } = await createClient().auth.signUp({
       email: email.trim(),
       password,
@@ -64,10 +67,13 @@ export function RegisterForm({ next, confirmEmail }: { next: string; confirmEmai
         emailRedirectTo: confirmEmailRedirect(next),
       },
     });
+    clearTimeout(slowTimer);
+    setSlow(false);
     if (err) {
       setBusy(false);
       setError(
-        err.status === 429 ? "Too many sign-ups right now. Try again in a few minutes."
+        (err.status ?? 0) >= 500 ? "We couldn't send the confirmation email just now. Try again in a minute."
+          : err.status === 429 ? "Too many sign-ups right now. Try again in a few minutes."
           : err.code === "user_already_exists" ? "An account with that email already exists. Sign in instead."
           : err.code === "weak_password" ? `Choose a stronger password (at least ${MIN_PASSWORD} characters).`
           : err.message,
@@ -126,6 +132,7 @@ export function RegisterForm({ next, confirmEmail }: { next: string; confirmEmai
       >
         {busy ? "Creating account…" : "Create account"}
       </button>
+      {slow && <p className="text-sm text-neutral-500" data-testid="register-slow">Still working: sending your confirmation email…</p>}
       {error && <p className="text-sm text-red-500" data-testid="register-error">{error}</p>}
       {confirmEmail && <p className="text-xs text-neutral-500">We&apos;ll email you a link to confirm the address.</p>}
     </form>

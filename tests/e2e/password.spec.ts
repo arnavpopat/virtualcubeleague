@@ -103,6 +103,22 @@ test("confirmation link works in a different browser than the one that registere
   await expect(page.getByTestId("me")).toHaveText(username);
 });
 
+test("register: a mail-server failure shows a clear message, not a hang or raw error", async ({ page }) => {
+  await page.goto("/login");
+  const form = page.getByTestId("register-form");
+  await form.getByLabel("Username").fill(`pwmail_${run}`.slice(0, 20));
+  await expect(form.getByTestId("username-status")).toHaveText("Available");
+  await form.getByLabel("Email", { exact: true }).fill(`mail-${run}@vcl-e2e.test`);
+  await form.getByLabel("Confirm email").fill(`mail-${run}@vcl-e2e.test`);
+  await form.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await form.getByLabel("Confirm password").fill(PASSWORD);
+  // What Supabase returned when the SMTP port was wrong.
+  await page.route("**/auth/v1/signup**", (route) => route.fulfill({ status: 504, body: "upstream request timeout" }));
+  await form.getByTestId("register").click();
+  await expect(form.getByTestId("register-error")).toHaveText("We couldn't send the confirmation email just now. Try again in a minute.");
+  await expect(form.getByTestId("register")).toBeEnabled();
+});
+
 test("sign in with email + password; username from registration is already set", async ({ page }) => {
   const username = `pwuser_${run}`.slice(0, 20);
   const { email } = await account("signin", { username });
