@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { CreateRoom } from "@/components/CreateRoom";
 import { RatingDelta } from "@/components/RatingDelta";
 import { effectiveRd, isProvisional } from "@/lib/rating";
 import type { MatchRow } from "@/lib/ranked/data";
@@ -64,6 +65,8 @@ export function RankedClient({ userId, profile, matches }: Props) {
         </p>
         {error && <p className="text-sm text-red-500">{error}</p>}
       </section>
+
+      <CreateRoom />
 
       {waiting.length > 0 && (
         <section className="flex flex-col gap-2">

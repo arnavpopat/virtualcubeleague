@@ -117,6 +117,24 @@ select room_join(:'code') is not null as joined \gset
 select count(*) as np from room_players \gset
 \echo PASS #6: room_players readable without recursion (:np players)
 
+-- format: host only, before the first round
+select set_config('vcl.code', :'code', false);
+do $$ begin perform room_set_format(current_setting('vcl.code'), 'ao5'); raise exception 'FAIL: guest changed format';
+exception when raise_exception then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'PASS: only the host changes the format (%)', sqlerrm; end $$;
+select set_config('request.jwt.claim.sub', :A, false);
+select room_set_format(:'code', 'ao5');
+select room_set_format(:'code', 'bo3');
+reset role;
+select (format = 'bo3') as ok from rooms where code = :'code' \gset
+\if :ok \echo PASS: host can change the format in the lobby \else \echo FAIL: host format change \endif
+set role authenticated;
+-- heartbeat: members only
+select room_heartbeat(:'code');
+select set_config('request.jwt.claim.sub', :C, false);
+do $$ begin perform room_heartbeat(current_setting('vcl.code')); raise exception 'FAIL: non-member heartbeat';
+exception when raise_exception then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'PASS: heartbeat is members-only'; end $$;
+select set_config('request.jwt.claim.sub', :G, false);
+
 -- realtime: private room channels (members receive + track presence; nobody but the server broadcasts)
 reset role;
 insert into realtime.messages (topic, extension, payload) values ('room:' || :'code', 'broadcast', '{}');
@@ -188,6 +206,36 @@ select (winner is null and resolved_at is not null) as ok from room_rounds where
 \if :ok \echo PASS: times within 10ms are a draw \else \echo FAIL: draw rule \endif
 select (status = 'lobby') as ok from rooms where code = :'code' \gset
 \if :ok \echo PASS: bo3 room returns to lobby after round 1 \else \echo FAIL: room status after round \endif
+set role authenticated; select set_config('request.jwt.claim.sub', :A, false);
+do $$ begin perform room_set_format(current_setting('vcl.code'), 'single'); raise exception 'FAIL: format changed mid-match';
+exception when raise_exception then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'PASS: format locked once the match starts'; end $$;
+reset role;
+
+-- ---- rematch: finished matches only, idempotent, same players and format ----
+set role authenticated; select set_config('request.jwt.claim.sub', :A, false);
+select room_create('single') as rc \gset
+select set_config('request.jwt.claim.sub', :G, false);
+select room_join(:'rc') is not null as ok \gset
+select room_ready(:'rc', true) as r1 \gset
+select set_config('request.jwt.claim.sub', :A, false);
+select room_ready(:'rc', true) as r2 \gset
+do $$ begin perform room_rematch(current_setting('vcl.code'), auth.uid()); raise exception 'FAIL: client called room_rematch';
+exception when insufficient_privilege then raise notice 'PASS: room_rematch is server-only'; end $$;
+reset role; set role service_role;
+select id as rr2 from room_start_round(:'rc') \gset
+select set_config('vcl.rc', :'rc', false);
+do $$ begin perform room_rematch(current_setting('vcl.rc'), (select host from rooms where code = current_setting('vcl.rc')));
+  raise exception 'FAIL: rematch before the match finished';
+exception when raise_exception then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'PASS: no rematch before the match finishes'; end $$;
+select solve_submit(p.id, false, 8000, 50, 40, 0, '[]', '{}') from participants p where room_round_id = :'rr2';
+select room_rematch(:'rc', :A) as new1 \gset
+select room_rematch(:'rc', :G) as new2 \gset
+reset role;
+select (:'new1' = :'new2') as ok \gset
+\if :ok \echo PASS: rematch is idempotent (both players land in one room) \else \echo FAIL: two rematch rooms \endif
+select (r.format = 'single' and r.status = 'lobby' and (select count(*) from room_players where room_id = r.id) = 2) as ok
+  from rooms r where r.code = :'new1' \gset
+\if :ok \echo PASS: rematch room has both players and the same format \else \echo FAIL: rematch room contents \endif
 
 -- ---- housekeeping (#9 stuck claims) ----
 -- B claims a fresh match from C, never starts; C started

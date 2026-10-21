@@ -21,6 +21,8 @@ All route handlers: JSON in/out, `401` if no session, `400` on validation
 | `room_create` | `p_format` | room code | |
 | `room_join` | `p_code` | room id | Works for anonymous users |
 | `room_ready` | `p_code, p_ready` | `all_ready: boolean` | If true, client calls `POST /api/room/start` |
+| `room_heartbeat` | `p_code` | void | Members only. Every ~10s during a round; `/api/room/forfeit` relies on it |
+| `room_set_format` | `p_code, p_format` | void | Host only, in the lobby, before the first round. Resets ready |
 | `room_round_scramble` | `p_round` | scramble string | Participants only. Raises `too early` before `starts_at`; call at `starts_at` (server-time corrected) and retry every 50ms |
 
 Client reads (RLS + column grants): `my_matches` view (includes
@@ -101,13 +103,16 @@ here: at `starts_at` each client fetches it with `rpc room_round_scramble`,
 so nobody can read it during the 3s countdown.
 
 ### `POST /api/room/forfeit`  `{ code, round_no, user_id }`
-Caller reports the *other* player disconnected. Server checks Presence via
-the Realtime REST API; if that user is absent and `now - starts_at > 30s`
-and they have no solve, mark DNF via `solve_submit`, then resolve/broadcast.
+Caller reports the *other* player disconnected (their Presence left 30s ago).
+The server can't read Presence, so it checks heartbeats instead: it records a
+DNF (flag `FORFEIT`) via `solve_submit` only if the round started over 30s ago,
+the target's `room_players.last_seen_at` is over 30s old, and they haven't
+finished; then broadcasts like a submit. Otherwise `409`.
 
 ### `POST /api/room/rematch`  `{ code }`
-Creates a new room with the same players and format, broadcasts
-`rematch { new_code }`.
+Finished matches only. `rpc room_rematch` creates a room with the same players
+and format, idempotently (`rooms.rematch_code`): both players clicking land in
+one room. Broadcasts `rematch { new_code }`.
 
 ### `GET /api/time`
 Returns `{ now: number }` (server ms). Client calls it on room join to
@@ -144,8 +149,8 @@ Broadcast events (server → clients unless noted):
 |---|---|
 | `round_start` | `{ round_id, round_no, starts_at }` — **no scramble**; fetch it at `starts_at` |
 | `player_finished` | `{ round_no, user_id }` — **no time** |
-| `round_result` | `{ round_no, results: [{ user_id, time_ms, dnf, qtm, moves }], winner }` |
-| `match_result` | `{ rounds: number, score: Record<user_id, number>, winner }` |
+| `round_result` | `{ round_no, scramble, results: [{ user_id, time_ms, dnf, qtm, moves }], winner }` |
+| `match_result` | `{ rounds, wins: Record<user_id, number>, averages: Record<user_id, ms \| "DNF" \| null> \| null, winner }` (`src/lib/live/scoring.ts`) |
 | `rematch` | `{ new_code }` |
 
 Clients never send broadcasts (enforced by the policies above). Ready state

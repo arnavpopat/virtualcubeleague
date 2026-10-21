@@ -90,7 +90,8 @@ Ask before deviating from the stack or spec.
 - Private room channels (`config: { private: true }`); server broadcasts
   target the private channel. Scramble fetched with `room_round_scramble`
   at `starts_at`, never broadcast.
-- Anonymous guest join; prompt to create an account afterwards.
+- Anonymous guest join; prompt to create an account afterwards. (Guest →
+  account upgrade keeping the same user id is not built: guests sign up fresh.)
 - Bo3 / Ao5 scoring on the client from `round_result` events; `match_result`
   from server.
 - e2e (Playwright, two contexts): create room → join → ready → race →

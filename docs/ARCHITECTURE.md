@@ -154,8 +154,13 @@ cannot forge `round_start` or `round_result`. Realtime's "Allow public
 access" setting must be off. See `docs/API.md` § Realtime channel.
 
 Disconnect handling: Presence `leave` starts a 30s timer on the *other*
-client; if the player hasn't rejoined, that client calls
-`/api/room/forfeit` which the server validates against Presence state.
+client; if the player hasn't come back, that client calls `/api/room/forfeit`.
+The server can't read Presence, so clients send `room_heartbeat` every ~10s
+during a round and the server only forfeits a player whose last heartbeat is
+over 30s old. Clients also poll room state every 2s (lobby: ready flags, which
+the database owns) / 4s (mid-round: results, including rounds the 10-minute
+timeout job resolves without a broadcast), and pick up a running round whose
+`round_start` they missed. Ready stays disabled until the channel is joined.
 
 ## 4. Security model
 

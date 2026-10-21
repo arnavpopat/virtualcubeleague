@@ -8,6 +8,9 @@ export default defineConfig({
   testDir: "tests/e2e",
   fullyParallel: true,
   retries: process.env.CI ? 2 : 0,
+  // e2e runs against `next dev`, which compiles each route on first hit; under two
+  // workers that can exceed the 5s default (seen: server actions, room join).
+  expect: { timeout: 15_000 },
   use: {
     // Own port and build dir (.next-e2e), so tests never reuse or break the dev server on 3100.
     baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3200",
@@ -16,9 +19,17 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
+      testIgnore: /perf\.spec\.ts/,
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      // Frame-time budgets need a quiet machine: run after every other test has finished.
+      name: "perf",
+      testMatch: /perf\.spec\.ts/,
+      dependencies: ["chromium"],
       use: {
         ...devices["Desktop Chrome"],
-        // Real GPU in headless mode for the perf test (docs/CUBE_ENGINE.md § 9).
+        // Real GPU in headless mode (docs/CUBE_ENGINE.md § 9).
         launchOptions: { args: ["--enable-gpu", "--ignore-gpu-blocklist", "--use-angle=metal"] },
       },
     },
