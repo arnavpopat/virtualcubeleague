@@ -1,5 +1,8 @@
 // three.js cube renderer (browser only). See docs/CUBE_ENGINE.md § 8–9.
 //
+// cstimer-style look: no plastic body, just 54 floating outlined stickers with
+// gaps, double-sided, so the far faces show through the gaps.
+//
 // Cubies never leave their home positions. A turn temporarily parents the
 // affected layer to a pivot and rotates the pivot; when the turn ends (or the
 // next move interrupts it) the pivot snaps back to identity and every sticker
@@ -32,13 +35,14 @@ const ease = (t: number) => 0.5 - 0.5 * Math.cos(Math.PI * t);
 export class CubeRenderer {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
-  // Narrow FOV from further back: same angle, much less perspective distortion.
-  private readonly camera = new THREE.PerspectiveCamera(18, 1, 0.1, 100);
+  // cstimer-like perspective: close enough that the side faces peek out.
+  private readonly camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
   private readonly root = new THREE.Group();
   private readonly pivot = new THREE.Group();
   private readonly movables: Movable[] = [];
   private readonly stickers: THREE.Mesh[] = [];
   private readonly faceMaterials: THREE.MeshBasicMaterial[];
+  private readonly outlineMaterial = new THREE.LineBasicMaterial({ color: 0x1a1a1a });
   private readonly resizeObserver: ResizeObserver;
 
   /** What the screen shows when no turn is in flight. Kept in sync with the engine by enqueue(). */
@@ -66,34 +70,25 @@ export class CubeRenderer {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setClearColor(0x000000, 0);
 
-    // Straight in front of F, raised 45°: exactly between the F and U faces, so both
-    // show at the same size. L and R are hidden.
-    this.camera.position.set(0, 11, 11);
+    // Straight in front of F, raised 45°: exactly between the F and U faces.
+    this.camera.position.set(0, 5.8, 5.8);
     this.camera.lookAt(0, 0, 0);
     this.scene.add(this.root, this.pivot);
 
-    this.faceMaterials = (opts.colors ?? DEFAULT_COLORS).map((c) => new THREE.MeshBasicMaterial({ color: c }));
-    const bodyMaterial = new THREE.MeshBasicMaterial({ color: 0x111111 });
-    const bodyGeometry = new THREE.BoxGeometry(0.97, 0.97, 0.97);
-    for (let x = -1; x <= 1; x++) {
-      for (let y = -1; y <= 1; y++) {
-        for (let z = -1; z <= 1; z++) {
-          if (x === 0 && y === 0 && z === 0) continue;
-          const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
-          body.position.set(x, y, z);
-          this.root.add(body);
-          this.movables.push({ object: body, pos: [x, y, z] });
-        }
-      }
-    }
+    // Double-sided so stickers on the far faces show (from behind) through the gaps.
+    this.faceMaterials = (opts.colors ?? DEFAULT_COLORS).map(
+      (c) => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }),
+    );
 
-    const stickerGeometry = new THREE.PlaneGeometry(0.84, 0.84);
+    const stickerGeometry = new THREE.PlaneGeometry(0.86, 0.86);
+    const outlineGeometry = new THREE.EdgesGeometry(stickerGeometry);
     const forward = new THREE.Vector3(0, 0, 1);
     for (let i = 0; i < 54; i++) {
       const p = STICKER_POSITIONS[i];
       const n = STICKER_NORMALS[i];
       const sticker = new THREE.Mesh(stickerGeometry, this.faceMaterials[this.shown[i]]);
-      sticker.position.set(p[0] + n[0] * 0.49, p[1] + n[1] * 0.49, p[2] + n[2] * 0.49);
+      sticker.add(new THREE.LineSegments(outlineGeometry, this.outlineMaterial));
+      sticker.position.set(p[0] + n[0] * 0.5, p[1] + n[1] * 0.5, p[2] + n[2] * 0.5);
       sticker.quaternion.setFromUnitVectors(forward, new THREE.Vector3(n[0], n[1], n[2]));
       this.root.add(sticker);
       this.stickers.push(sticker);
@@ -164,8 +159,9 @@ export class CubeRenderer {
     this.resizeObserver.disconnect();
     document.removeEventListener("visibilitychange", this.onVisibility);
     this.scene.traverse((o) => {
-      if (o instanceof THREE.Mesh) o.geometry.dispose();
+      if (o instanceof THREE.Mesh || o instanceof THREE.LineSegments) o.geometry.dispose();
     });
+    this.outlineMaterial.dispose();
     this.faceMaterials.forEach((m) => m.dispose());
     this.renderer.dispose();
   }

@@ -207,9 +207,10 @@ tampering (negative, non-monotonic) fails; solver-length solutions flag.
   There is no queue (see § 9).
 - `setState(state)`: hard-set (used for scramble reveal and replay seek).
 - Animation duration: default 120ms, user setting 0–300ms (0 = instant).
-- 26 cubies as `BoxGeometry` with per-face materials; camera fixed straight
-  in front of F, raised 45° (exactly between F and U, so both show at the
-  same size; L/R hidden), cube centered.
+- cstimer-style look: no cubie bodies, just 54 floating stickers (0.86 wide,
+  dark outline, double-sided) with gaps, so the far faces show through.
+  Camera straight in front of F, raised 45° (exactly between F and U), close
+  enough (FOV 34°) that the L/R sides peek out; cube centered.
   Chosen over the 3/4 corner view in hand testing. Rotations (x/y/z) rotate
   the whole group.
 - Must hit 60fps on an integrated GPU laptop; keep draw calls low (one
