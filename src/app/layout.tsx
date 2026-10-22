@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Geist, Geist_Mono } from "next/font/google";
-import { CubeMark } from "@/components/icons";
+import { Logo } from "@/components/icons";
 import { NavLinks } from "@/components/NavLinks";
 import { ResultToasts } from "@/components/ResultToasts";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -41,7 +41,7 @@ export default function RootLayout({
         <header className="sticky top-0 z-30 border-b border-line bg-bg/85 backdrop-blur-md">
           <nav className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 text-sm sm:h-14 sm:flex-nowrap sm:py-0">
             <Link href="/" className="mr-2 flex shrink-0 items-center gap-2 font-semibold tracking-tight transition-opacity active:opacity-70">
-              <CubeMark />
+              <Logo size={30} />
               <span className="hidden sm:inline">VirtualCubeLeague</span>
             </Link>
             <NavLinks />
