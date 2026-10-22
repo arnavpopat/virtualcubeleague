@@ -11,6 +11,7 @@ import { randomMoveScramble } from "@/lib/solo/scramble";
 import type { SoloSolve } from "@/lib/solo/stats";
 import type { SolvePhase, SolveResult } from "@/lib/solve/session";
 import { useSettings } from "@/lib/useSettings";
+import { createClient } from "@/lib/supabase/client";
 import { useUser } from "@/lib/useUser";
 
 const TIMES_KEY = "vcl.solo.session";
@@ -74,7 +75,10 @@ export function SoloClient() {
     if (starting.current) return;
     starting.current = true;
     let s = randomMoveScramble();
-    if (user) {
+    // Still checking the session (Space pressed right after the page loaded): read it from the
+    // cookie, which is instant, rather than fall back to an unsaved local scramble.
+    const signedIn = user === undefined ? Boolean((await createClient().auth.getSession()).data.session) : Boolean(user);
+    if (signedIn) {
       const got = (await prefetched.current) ?? (await fetchScramble());
       prefetched.current = fetchScramble();
       if (got) {
