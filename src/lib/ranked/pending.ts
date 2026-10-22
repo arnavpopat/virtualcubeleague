@@ -1,6 +1,6 @@
 "use client";
 
-// Unacknowledged ranked submissions (docs/API.md step 8): saved to localStorage
+// Unacknowledged solve submissions (ranked, daily; docs/API.md step 8): saved to localStorage
 // before the first request, retried with backoff until the server answers.
 // Note the server DNFs submits that arrive more than ~5s after the solve ends,
 // so this rescues short network blips, not long outages.
@@ -19,7 +19,10 @@ export interface SubmitResponse {
     opponent_time_ms?: number | null;
     rating_before?: number;
     rating_after?: number;
+    ghost?: { username: string; rating: number; time_ms: number; result: "win" | "loss" | "draw" };
   };
+  /** Daily attempt: your place so far. */
+  daily?: { kind: "scramble" | "comp"; number: number; rank: number | null; total: number; attempts: number };
   error?: string;
 }
 

@@ -120,6 +120,8 @@ Order agreed: 16 → 14 → 15 → 17 → 11 (free) → 9 → 12 → 10 / 11 (pr
 
 - **Phase 16 — Ghost matches.** Done: migration `20261027000000_ghost_matches`,
   `tests/db/ghost_test.sql`, `tests/e2e/ghost.spec.ts`.
+- **Phase 14 — Daily Scramble + Daily Comp.** Done: migration `20261028000000_daily`,
+  `tests/db/daily_test.sql`, `tests/e2e/daily.spec.ts`, `src/lib/daily/`, `/daily` pages.
 
 ## Phase 8 — Launch
 

@@ -14,6 +14,127 @@ export type Database = {
   }
   public: {
     Tables: {
+      daily_events: {
+        Row: {
+          day: string
+          ends_at: string
+          id: string
+          kind: Database["public"]["Enums"]["daily_kind"]
+          number: number
+          puzzle: Database["public"]["Enums"]["puzzle_t"]
+          scrambles: string[]
+          starts_at: string
+        }
+        Insert: {
+          day: string
+          ends_at: string
+          id?: string
+          kind: Database["public"]["Enums"]["daily_kind"]
+          number: number
+          puzzle?: Database["public"]["Enums"]["puzzle_t"]
+          scrambles: string[]
+          starts_at: string
+        }
+        Update: {
+          day?: string
+          ends_at?: string
+          id?: string
+          kind?: Database["public"]["Enums"]["daily_kind"]
+          number?: number
+          puzzle?: Database["public"]["Enums"]["puzzle_t"]
+          scrambles?: string[]
+          starts_at?: string
+        }
+        Relationships: []
+      }
+      daily_removals: {
+        Row: {
+          created_at: string
+          event_id: string
+          reason: string | null
+          removed_by: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          event_id: string
+          reason?: string | null
+          removed_by?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          event_id?: string
+          reason?: string | null
+          removed_by?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "daily_removals_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "daily_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "daily_removals_removed_by_fkey"
+            columns: ["removed_by"]
+            isOneToOne: false
+            referencedRelation: "leaderboard_all_time"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "daily_removals_removed_by_fkey"
+            columns: ["removed_by"]
+            isOneToOne: false
+            referencedRelation: "leaderboard_fastest"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "daily_removals_removed_by_fkey"
+            columns: ["removed_by"]
+            isOneToOne: false
+            referencedRelation: "leaderboard_weekly"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "daily_removals_removed_by_fkey"
+            columns: ["removed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "daily_removals_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "leaderboard_all_time"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "daily_removals_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "leaderboard_fastest"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "daily_removals_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "leaderboard_weekly"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "daily_removals_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       matches: {
         Row: {
           claimed_at: string | null
@@ -165,6 +286,8 @@ export type Database = {
       }
       participants: {
         Row: {
+          attempt_idx: number | null
+          daily_event_id: string | null
           deadline_at: string
           finished_at: string | null
           id: string
@@ -174,6 +297,8 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          attempt_idx?: number | null
+          daily_event_id?: string | null
           deadline_at?: string
           finished_at?: string | null
           id?: string
@@ -183,6 +308,8 @@ export type Database = {
           user_id: string
         }
         Update: {
+          attempt_idx?: number | null
+          daily_event_id?: string | null
           deadline_at?: string
           finished_at?: string | null
           id?: string
@@ -192,6 +319,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "participants_daily_event_id_fkey"
+            columns: ["daily_event_id"]
+            isOneToOne: false
+            referencedRelation: "daily_events"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "participants_match_id_fkey"
             columns: ["match_id"]
@@ -593,7 +727,9 @@ export type Database = {
       }
       solves: {
         Row: {
+          attempt_idx: number | null
           created_at: string
+          daily_event_id: string | null
           dnf: boolean
           flags: string[]
           htm: number
@@ -612,7 +748,9 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          attempt_idx?: number | null
           created_at?: string
+          daily_event_id?: string | null
           dnf?: boolean
           flags?: string[]
           htm?: number
@@ -631,7 +769,9 @@ export type Database = {
           user_id: string
         }
         Update: {
+          attempt_idx?: number | null
           created_at?: string
+          daily_event_id?: string | null
           dnf?: boolean
           flags?: string[]
           htm?: number
@@ -650,6 +790,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "solves_daily_event_id_fkey"
+            columns: ["daily_event_id"]
+            isOneToOne: false
+            referencedRelation: "daily_events"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "solves_match_id_fkey"
             columns: ["match_id"]
@@ -866,11 +1013,58 @@ export type Database = {
       }
     }
     Functions: {
+      daily_done: { Args: { p_event: string }; Returns: boolean }
+      daily_leaderboard: {
+        Args: {
+          p_day?: string
+          p_kind: Database["public"]["Enums"]["daily_kind"]
+          p_limit?: number
+        }
+        Returns: {
+          ao5_ms: number
+          attempts: number
+          best_ms: number
+          complete: boolean
+          dnfs: number
+          is_guest: boolean
+          name: string
+          rank: number
+          times: number[]
+          user_id: string
+        }[]
+      }
+      daily_my_rank: {
+        Args: {
+          p_day?: string
+          p_kind: Database["public"]["Enums"]["daily_kind"]
+        }
+        Returns: {
+          rank: number
+          total: number
+        }[]
+      }
+      daily_start: {
+        Args: { p_kind: Database["public"]["Enums"]["daily_kind"] }
+        Returns: {
+          attempt_idx: number
+          participant_id: string
+          scramble: string
+          started_at: string
+        }[]
+      }
+      daily_streak: {
+        Args: {
+          p_kind: Database["public"]["Enums"]["daily_kind"]
+          p_user: string
+        }
+        Returns: number
+      }
       delete_account: { Args: { p_user: string }; Returns: undefined }
       effective_rd: {
         Args: { rd: number; updated_at: string }
         Returns: number
       }
+      ensure_daily_events: { Args: never; Returns: undefined }
       glicko2_f: {
         Args: {
           a: number
@@ -980,9 +1174,15 @@ export type Database = {
         }
         Returns: string
       }
+      take_scrambles: {
+        Args: { n: number; p_puzzle: Database["public"]["Enums"]["puzzle_t"] }
+        Returns: string[]
+      }
       username_available: { Args: { p_username: string }; Returns: boolean }
+      wca_ao5: { Args: { times: number[] }; Returns: number }
     }
     Enums: {
+      daily_kind: "scramble" | "comp"
       match_status: "open" | "both_claimed" | "resolved" | "bye" | "cancelled"
       outcome_t: "win" | "loss" | "draw"
       puzzle_t: "333"
@@ -1115,6 +1315,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      daily_kind: ["scramble", "comp"],
       match_status: ["open", "both_claimed", "resolved", "bye", "cancelled"],
       outcome_t: ["win", "loss", "draw"],
       puzzle_t: ["333"],

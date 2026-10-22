@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { formatTime } from "@/lib/format";
+import { eventForDay, leaderboard } from "@/lib/daily/data";
 import { createClient } from "@/lib/supabase/server";
 import { DemoCubeLazy } from "./_landing/DemoCubeLazy";
 import { Crown } from "@/components/icons";
@@ -23,10 +24,12 @@ const FEATURES: { title: string; body: string }[] = [
 export default async function Home({ searchParams }: { searchParams: Promise<{ deleted?: string }> }) {
   const { deleted } = await searchParams;
   const supabase = await createClient();
-  const [{ data: { user } }, { data: fastest }] = await Promise.all([
+  const [{ data: { user } }, { data: fastest }, daily] = await Promise.all([
     supabase.auth.getUser(),
     supabase.from("leaderboard_fastest").select("user_id, username, best_ms").limit(5),
+    eventForDay(supabase, "scramble"),
   ]);
+  const played = daily ? (await leaderboard(supabase, "scramble", daily.day, 100_000)).length : 0;
   const signedIn = Boolean(user && !user.is_anonymous);
 
   return (
@@ -59,6 +62,21 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
               </>
             )}
           </div>
+          {daily && (
+            <Link
+              href="/daily/scramble" data-testid="landing-daily"
+              className={`${card} group flex items-center justify-between gap-4 p-5 transition-[border-color,transform] duration-150 hover:border-accent/60 active:scale-[0.99]`}
+            >
+              <span className="flex flex-col gap-0.5">
+                <span className="text-xs font-semibold uppercase tracking-wide text-accent">Today</span>
+                <span className="text-lg font-semibold">Daily Scramble #{daily.number}</span>
+                <span className="text-sm text-muted">
+                  One scramble for everyone, one attempt. No account needed.{played > 0 && ` ${played} played so far.`}
+                </span>
+              </span>
+              <span className={btn("accent", "md", "shrink-0")}>Play</span>
+            </Link>
+          )}
           <p className="text-sm text-muted">Free. Desktop keyboard required to play.</p>
         </div>
         <DemoCubeLazy />

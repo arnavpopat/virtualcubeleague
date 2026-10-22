@@ -29,10 +29,24 @@ Client reads (RLS + column grants): `my_matches` view (includes
 `my_participant_id`, `my_started_at`, `my_finished_at`), `participants`
 (own), `solves` (own + resolved opponents; no `flags`), `profiles`,
 `rating_history`, `leaderboard_all_time`, `leaderboard_weekly`, `rooms`,
-`room_players`, `room_rounds` (no `scramble`).
+`room_players`, `room_rounds` (no `scramble`), `daily_events` (no `scrambles`); daily
+`solves` of others once you've finished that day's attempts, or once the day is over.
 
 Clients may `update` only `profiles.username`, `profiles.keymap`, and
 `profiles.settings` on their own row.
+
+### Daily (docs/SPEC.md § 2.4)
+
+| RPC | Who | Notes |
+|---|---|---|
+| `daily_start(kind)` | authenticated (comp: not guests) | Next attempt of today's event: `{participant_id, scramble, attempt_idx, started_at}`. DNFs an unfinished earlier attempt first (`ABANDONED`). Submit through `POST /api/solve/submit`. |
+| `daily_leaderboard(kind, day?, limit?)` | anyone | `rank, user_id, name, is_guest, attempts, ao5_ms, best_ms, dnfs, complete, times`. `times` is null until the caller has finished, or the day is over. Skips admin-removed results. |
+| `daily_my_rank(kind, day?)` | authenticated | `{rank, total}` |
+| `daily_streak(user, kind)` | anyone | consecutive completed days |
+
+`daily_events` metadata (`id, day, kind, number, puzzle, starts_at, ends_at`) is public;
+`scrambles` never is. Events are created by `ensure_daily_events()` from housekeeping
+(today and tomorrow, 1 + 5 scrambles a day from the ranked pool).
 
 ## Route handlers
 
@@ -66,6 +80,8 @@ body: {
    `409 already submitted`, then delete it. Check for leftovers on page load.
    This only rescues short blips: a submit that arrives more than ~5s after
    the solve ended counts as extra inspection and becomes DNF (step 5).
+   Daily: on the 5th Daily Comp attempt, flag `DAILY_OUTLIER` if the average beats the
+   player's best previous Daily Comp average by more than 15%.
 9. Response:
 ```ts
 {
@@ -73,7 +89,8 @@ body: {
   match?: { status, opponent_finished: boolean, result?: 'win'|'loss'|'draw',
             opponent_time_ms?: number, rating_before?, rating_after?,
             // ghost match, once you've submitted: the instant, unrated comparison
-            ghost?: { username, rating, time_ms, result: 'win'|'loss'|'draw' } }
+            ghost?: { username, rating, time_ms, result: 'win'|'loss'|'draw' } },
+  daily?: { kind, number, rank, total, attempts }   // daily attempt: your place so far
 }
 ```
 The ghost's solve itself (for the replay) is readable through RLS
@@ -149,6 +166,10 @@ Tops up the ranked scramble pool with cubing.js random-state scrambles, only
 while fewer than `below` (default 500) are unused. Callers: an admin session
 (`profiles.is_admin`) or `Authorization: Bearer <service role key>` (cron).
 CLI equivalent: `pnpm scrambles:refill [target]`.
+
+### `POST /api/admin/daily/removal`  `{ event_id, user_id, remove: boolean, reason? }`
+Admins only. Takes a result off a daily leaderboard (and out of streaks), or restores it.
+The solves stay.
 
 ### `/admin` data
 Flagged solves are read with the service-role client in a server component;

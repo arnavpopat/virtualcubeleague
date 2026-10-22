@@ -38,6 +38,17 @@ export default function PrivacyPage() {
         <li>After a ranked match or live round ends, your opponent can see your time and watch a replay of your solve.</li>
         <li>Your email address, your solo practice history, and anti-cheat data are never shown to other players.</li>
         <li>If you share a match result, its public page shows your username, time, result and rating change. Your opponent appears only by their rating, never their name or time.</li>
+        <li>
+          Daily Scramble and Daily Comp results are public: the day&apos;s leaderboard shows your username (or
+          &quot;Guest&quot; and a number if you play without an account), your rank, average and best time. Your
+          individual times and replays become visible to players who have finished that day&apos;s attempts, and to
+          everyone once the day is over.
+        </li>
+        <li>
+          When nobody near a player&apos;s rating is online, a recent ranked solve of yours may be used as a
+          &quot;ghost&quot;: after they solve the same scramble, they see your username, your rating at the time, your
+          time and a replay of your solve.
+        </li>
       </ul>
 
       <h2>Cookies and local storage</h2>

@@ -30,7 +30,7 @@ export default async function ProfilePage({ params }: { params: Params }) {
   const { data: { user } } = await supabase.auth.getUser();
   const isMe = user?.id === profile.id;
 
-  const [{ data: history }, { data: solos }, { data: series }] = await Promise.all([
+  const [{ data: history }, { data: solos }, { data: series }, { data: compStreak }, { data: scrambleStreak }] = await Promise.all([
     supabase
       .from("rating_history")
       .select("id, outcome, rating_before, rating_after, created_at")
@@ -53,6 +53,8 @@ export default async function ProfilePage({ params }: { params: Params }) {
       .eq("user_id", profile.id)
       .order("created_at", { ascending: true })
       .limit(500),
+    supabase.rpc("daily_streak", { p_user: profile.id, p_kind: "comp" }),
+    supabase.rpc("daily_streak", { p_user: profile.id, p_kind: "scramble" }),
   ]);
 
   const points: RatingPoint[] = series?.length
@@ -72,11 +74,13 @@ export default async function ProfilePage({ params }: { params: Params }) {
         <p className="text-sm text-muted">Joined {new Date(profile.created_at).toLocaleDateString()}</p>
       </header>
 
-      <section className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <section className="grid grid-cols-2 gap-4 sm:grid-cols-3">
         <Stat label="Rating" value={`${Math.round(profile.rating)} ±${rd}`} note={provisional ? "Provisional" : undefined} />
         <Stat label="Record" value={`${profile.wins}–${profile.losses}–${profile.draws}`} note="W–L–D" />
-        <Stat label="Best single" value={profile.best_single_ms != null ? formatTime(profile.best_single_ms) : "–"} note="ranked & live" />
+        <Stat label="Best single" value={profile.best_single_ms != null ? formatTime(profile.best_single_ms) : "–"} note="ranked, live & daily" />
         <Stat label="Matches" value={String(profile.wins + profile.losses + profile.draws)} />
+        <Stat label="Daily Comp streak" value={String(compStreak ?? 0)} note={compStreak === 1 ? "day" : "days"} />
+        <Stat label="Daily Scramble streak" value={String(scrambleStreak ?? 0)} note={scrambleStreak === 1 ? "day" : "days"} />
       </section>
 
       <section>

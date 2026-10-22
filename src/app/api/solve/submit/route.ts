@@ -1,10 +1,11 @@
 // POST /api/solve/submit (docs/API.md): the verified submit path for ranked
-// matches (and live rounds, Phase 6). Client-reported times are never trusted.
+// matches, live rounds and daily attempts. Client-reported times are never trusted.
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { verify } from "@/engine";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { announceRoundProgress } from "@/lib/live/announce";
+import { dailyOutlier, dailyScramble, dailySummary } from "@/lib/daily/server";
 import { matchSummary } from "@/lib/ranked/summary";
 import { createClient } from "@/lib/supabase/server";
 
@@ -31,7 +32,7 @@ export async function POST(request: Request) {
   const admin = createAdminClient();
   const { data: p } = await admin
     .from("participants")
-    .select("id, user_id, match_id, room_round_id, started_at, finished_at")
+    .select("id, user_id, match_id, room_round_id, daily_event_id, attempt_idx, started_at, finished_at")
     .eq("id", body.participant_id)
     .maybeSingle();
   if (!p || p.user_id !== user.id) return NextResponse.json({ error: "not your solve" }, { status: 404 });
@@ -64,6 +65,9 @@ export async function POST(request: Request) {
       flags.push("CLOCK_MISMATCH");
     }
     timeMs = v.time_ms;
+    if (p.daily_event_id && !dnf && (await dailyOutlier(admin, user.id, p.daily_event_id, p.attempt_idx!, timeMs))) {
+      flags.push("DAILY_OUTLIER");
+    }
     qtm = v.qtm;
     htm = v.htm;
     inspectionMs = body.inspection_ms;
@@ -86,19 +90,24 @@ export async function POST(request: Request) {
     console.error("solve_submit failed", { participant: p.id, error: error.message });
     return NextResponse.json({ error: "could not save" }, { status: 500 });
   }
-  console.info("solve submitted", { participant: p.id, match: p.match_id, dnf, flags });
+  console.info("solve submitted", { participant: p.id, match: p.match_id, daily: p.daily_event_id, dnf, flags });
 
   const { data: solve } = await admin
     .from("solves").select("dnf, time_ms, qtm, tps").eq("participant_id", p.id).single();
   const match = p.match_id ? await matchSummary(admin, p.match_id, user.id) : undefined;
   // Live round: tell the room (player_finished, then round/match results once resolved).
   if (p.room_round_id) await announceRoundProgress(admin, p.room_round_id, user.id);
-  return NextResponse.json({ solve, match });
+  const daily = p.daily_event_id ? await dailySummary(admin, p.daily_event_id, user.id) : undefined;
+  return NextResponse.json({ solve, match, daily });
 }
 
 type Admin = ReturnType<typeof createAdminClient>;
 
-async function scrambleFor(admin: Admin, p: { match_id: string | null; room_round_id: string | null }) {
+async function scrambleFor(
+  admin: Admin,
+  p: { match_id: string | null; room_round_id: string | null; daily_event_id: string | null; attempt_idx: number | null },
+) {
+  if (p.daily_event_id) return dailyScramble(admin, p.daily_event_id, p.attempt_idx!);
   if (p.match_id) {
     const { data } = await admin.from("matches").select("scramble").eq("id", p.match_id).single();
     return data?.scramble ?? null;

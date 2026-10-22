@@ -120,6 +120,36 @@ online.
 - Disconnect: 30s grace to reconnect, then that solve is DNF.
 - Room expires after 2h idle. Max 2 players at launch; data model allows more.
 
+### 2.4 Daily Scramble and Daily Comp
+Everyone in the world gets the same scrambles each **UTC day** (00:00–24:00 UTC; the
+UI shows a countdown in local time). Both are **unrated**.
+- **Daily Scramble:** one scramble, one attempt, **no account needed** (a guest
+  session is created when you press Start, not on page view). Guests appear on the
+  leaderboard as "Guest" plus a stable 4-digit number, and keep their results if they
+  register (guests upgrade in place).
+- **Daily Comp:** five scrambles, played in order any time during the day, **account
+  required**. Ranked by WCA Ao5 (drop best and worst, mean of the middle 3; 2+ DNFs is
+  a DNF average): complete averages first, then DNF averages, then incomplete; ties by
+  best single.
+- Start reveals one scramble and is a commitment, like ranked. An attempt left
+  unfinished (refresh, closed tab) is a DNF when you start the next one, or at its
+  deadline (10 minutes, or the end of the day).
+- **Visibility:** rank, average and best are public all day, even logged out. Other
+  players' individual times and replays unlock once you've finished all your
+  attempts, and for everyone once the day is over.
+- **Result:** the times WCA-style (best and worst in parentheses), average, rank,
+  percentile ("Top N%", rounded up so it never overclaims) and plain-text share text.
+  Daily Comp share text marks each time 🟩 faster than your ao12 before today, 🟨 within
+  10% of it, 🟧 slower, 🟥 DNF, ⬜ no ao12 yet.
+- **Streaks:** consecutive UTC days with a completed (not removed) event of each kind,
+  on profiles.
+- **Archive:** past days at `/daily/[kind]/[number]`, each player's attempts with replays.
+- **Anti-cheat:** same verification and inspection enforcement as ranked, plus a
+  `DAILY_OUTLIER` flag when a Daily Comp average beats the player's best previous Daily
+  Comp average by more than 15% (no previous average: no flag). `/admin` lists the day's
+  top 20 with flags; an admin can remove a result from the leaderboard (and restore it).
+- Daily solves count toward a player's best single.
+
 ## 3. Solving rules (all modes)
 
 - Inspection: 15s WCA-style. Timer starts on the first turn. Whole-cube
@@ -195,6 +225,10 @@ The async format makes cheating easy if unchecked. Minimum at launch:
 | `/solo` | Solo mode |
 | `/ranked` | Queue button, pending matches, recent results |
 | `/ranked/m/[id]` | A single match: start → solve → result → replay |
+| `/daily` | Today's Daily Scramble and Daily Comp, countdown, past days |
+| `/daily/[kind]` | Play today's event (`scramble` or `comp`), result, leaderboard |
+| `/daily/[kind]/[number]` | A past day's leaderboard |
+| `/daily/[kind]/[number]/[user]` | One player's attempts with replays |
 | `/r/[code]` | Live room: lobby → race → results |
 | `/u/[username]` | Profile |
 | `/leaderboard` | Leaderboard |
@@ -204,7 +238,8 @@ The async format makes cheating easy if unchecked. Minimum at launch:
 ## 7. Non-goals for v1
 
 - Mobile touch solving (desktop keyboard only; mobile shows profile/results).
-- Other puzzles, OH/BLD, Ao5 ranked, tournaments, friends list, chat.
+- Other puzzles, OH/BLD, Ao5 ranked, friends list, chat. (Tournaments beyond the
+  Daily Comp: the Weekly Comp is "Coming soon".)
 - Spectating.
 
 ## 8. Open questions (decide before Phase 5)

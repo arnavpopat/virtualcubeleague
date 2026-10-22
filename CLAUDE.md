@@ -50,8 +50,8 @@ Read these before writing code, in this order:
   input outside React, zero per-frame allocation, interrupting animations.
 - Do not copy code from cstimer (GPL-3.0). Write the engine from the spec.
 - Do not use the word "Rubik's" anywhere in UI or marketing copy. Use "cube".
-- Private (link) matches are **unrated**. Only matchmade Async Ranked affects
-  rating.
+- Private (link) matches and Daily events are **unrated**. Only matchmade Async
+  Ranked (including ghost matches) affects rating.
 
 ## Commands
 
