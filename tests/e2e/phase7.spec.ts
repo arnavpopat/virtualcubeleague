@@ -58,14 +58,20 @@ test("touch-only devices see 'desktop keyboard required' until they confirm a ke
   await ctx.close();
 });
 
-test("landing page: the demo cube turns on keypress; signed-out CTA", async ({ page }) => {
+test("landing page: the demo cube solves itself; signed-out CTA", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("cta-primary")).toHaveText("Play ranked (account required)");
   await expect(page.getByTestId("cta-primary")).toHaveAttribute("href", "/login?next=/ranked");
-  await expect(page.getByTestId("demo-cube")).toBeVisible();
-  await page.waitForFunction(() => window.__vcl !== undefined);
-  await page.keyboard.press("KeyI"); // R
-  expect(await page.evaluate(() => window.__vcl?.facelets())).not.toMatch(SOLVED);
+  const demo = page.getByTestId("demo-cube");
+  await expect(demo).toHaveAttribute("data-state", "solving", { timeout: 10_000 });
+  await expect(demo).toHaveAttribute("data-state", "solved", { timeout: 20_000 });
+  await expect(demo).toHaveAttribute("data-state", "scrambled", { timeout: 10_000 }); // and on to the next one
+});
+
+test("landing page: reduced motion shows a still cube", async ({ browser }) => {
+  const page = await (await browser.newContext({ reducedMotion: "reduce" })).newPage();
+  await page.goto("/");
+  await expect(page.getByTestId("demo-cube")).toHaveAttribute("data-state", "still");
 });
 
 test("admin: hidden from others; an admin reviews a flagged solve with its replay", async ({ browser, page }) => {
