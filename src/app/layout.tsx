@@ -39,7 +39,7 @@ export default function RootLayout({
       </head>
       <body className={`${geistSans.variable} ${geistMono.variable} min-h-screen antialiased`}>
         <header className="sticky top-0 z-30 border-b border-line bg-bg/85 backdrop-blur-md">
-          <nav className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 text-sm sm:h-14 sm:flex-nowrap sm:py-0">
+          <nav className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2 text-sm sm:h-14 sm:flex-nowrap sm:gap-x-4 sm:py-0">
             <Link href="/" className="mr-2 flex shrink-0 items-center gap-2 font-semibold tracking-tight transition-opacity active:opacity-70">
               <Logo size={30} />
               <span className="hidden sm:inline">VirtualCubeLeague</span>

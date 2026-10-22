@@ -31,6 +31,16 @@ export function ChevronRight({ className = "", size = 18 }: IconProps) {
   );
 }
 
+export function SignOutIcon({ className = "", size = 18 }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+      strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <path d="m16 17 5-5-5-5M21 12H9" />
+    </svg>
+  );
+}
+
 /** The site logo (twisted cube line art), drawn in the current text color via a mask so it fits either theme. */
 export function Logo({ className = "", size = 28 }: IconProps) {
   const mask = "url(/logo-mark.png) center / contain no-repeat";
