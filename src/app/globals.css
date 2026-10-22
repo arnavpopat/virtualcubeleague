@@ -19,6 +19,10 @@
   --accent: #b5532f;
   --accent-hover: #9d4626;
   --accent-fg: #ffffff;
+  /* Second action color (Challenge a friend): blue, so it never reads as the ranked accent. */
+  --friend: #2563b8;
+  --friend-hover: #1d4f96;
+  --friend-fg: #ffffff;
   --danger: #c43c2f;
   --success: #2e7d4a;
   /* Charts (validated with the dataviz palette validator against these surfaces). */
@@ -42,6 +46,9 @@
   --accent: #dc7a58;
   --accent-hover: #e78f70;
   --accent-fg: #1f1e1c;
+  --friend: #6aa8ec;
+  --friend-hover: #85b9f0;
+  --friend-fg: #1f1e1c;
   --danger: #ec6b5e;
   --success: #5fbf80;
   --series-1: #3987e5;
@@ -61,6 +68,9 @@
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
   --color-accent-fg: var(--accent-fg);
+  --color-friend: var(--friend);
+  --color-friend-hover: var(--friend-hover);
+  --color-friend-fg: var(--friend-fg);
   --color-danger: var(--danger);
   --color-success: var(--success);
   --color-background: var(--bg);

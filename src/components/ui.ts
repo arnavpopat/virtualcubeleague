@@ -1,7 +1,7 @@
 // Shared class builders: one look for buttons, inputs, cards and notices everywhere.
 // Plain strings, so server components and links can use them too.
 
-export type ButtonVariant = "primary" | "secondary" | "ghost" | "ranked" | "accent" | "danger";
+export type ButtonVariant = "primary" | "secondary" | "ghost" | "ranked" | "accent" | "friend" | "danger";
 export type ButtonSize = "sm" | "md" | "lg" | "xl";
 
 const BASE =
@@ -13,6 +13,7 @@ const BASE =
 const VARIANT: Record<ButtonVariant, string> = {
   primary: "bg-fg text-bg shadow-sm hover:bg-fg/85 active:bg-fg/75",
   accent: "bg-accent text-accent-fg shadow-sm hover:bg-accent-hover active:brightness-95",
+  friend: "bg-friend text-friend-fg shadow-sm hover:bg-friend-hover active:brightness-95",
   secondary: "border border-line-strong bg-surface text-fg shadow-sm hover:bg-surface-2 hover:border-muted/60 active:bg-line",
   ghost: "text-muted hover:bg-surface-2 hover:text-fg active:bg-line",
   ranked:

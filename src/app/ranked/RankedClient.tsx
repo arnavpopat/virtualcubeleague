@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { CreateRoom } from "@/components/CreateRoom";
+import { ChallengeFriend } from "@/components/ChallengeFriend";
 import { RatingDelta } from "@/components/RatingDelta";
 import type { MatchRow } from "@/lib/ranked/data";
 import { enqueueRanked } from "@/lib/ranked/enqueue";
@@ -52,21 +52,25 @@ export function RankedClient({ userId, stats, matches }: Props) {
     <div className="mx-auto flex max-w-3xl flex-col gap-10 px-4 py-10">
       <RankCard s={stats} />
 
-      <section className="flex flex-col items-center gap-4 text-center">
-        <button
-          onClick={play} disabled={busy || !hydrated} data-testid="play-ranked"
-          className={btn("ranked", "xl", "min-w-64")}
-        >
-          <Crown size={20} />
-          {busy ? "Finding a match…" : unfinished ? "Continue your match" : "Play ranked"}
-        </button>
-        <p className="max-w-md text-sm text-muted">
-          One solve, same scramble as your opponent. They may have already played it, or will play it later.
+      <section className="mx-auto flex w-full max-w-lg flex-col gap-3">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="flex flex-col gap-2">
+            <button
+              onClick={play} disabled={busy || !hydrated} data-testid="play-ranked"
+              className={btn("accent", "lg", "w-full")}
+            >
+              <Crown size={18} />
+              {busy ? "Finding a match…" : unfinished ? "Continue your match" : "Find match"}
+            </button>
+            {error && <p className="text-sm text-danger">{error}</p>}
+          </div>
+          <ChallengeFriend />
+        </div>
+        <p className="text-center text-xs text-muted">
+          <span className="font-medium text-fg">Find match:</span> rated, one solve on the same scramble as your opponent.{" "}
+          <span className="font-medium text-fg">Challenge a friend:</span> live room with an invite link, unrated.
         </p>
-        {error && <p className="text-sm text-danger">{error}</p>}
       </section>
-
-      <CreateRoom />
 
       {waiting.length > 0 && (
         <section className="flex flex-col gap-2">

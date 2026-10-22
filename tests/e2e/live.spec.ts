@@ -31,12 +31,15 @@ async function host(browser: Browser, tag: string): Promise<Page> {
   return page;
 }
 
-/** Host creates a room in `format`; a guest opens the link. Returns both pages and the code. */
+/** Host creates a room and sets `format` in it; a guest opens the link. Returns both pages and the code. */
 async function room(browser: Browser, tag: string, format: "single" | "bo3") {
   const h = await host(browser, tag);
-  await h.getByLabel("Format").first().selectOption(format);
   await h.getByTestId("create-room").click();
   await h.waitForURL(/\/r\/[A-Z0-9]{6}$/);
+  if (format !== "single") {
+    await h.getByTestId("format").selectOption(format); // rooms start as a single solve
+    await expect(h.getByTestId("format")).toHaveValue(format);
+  }
   const code = h.url().split("/").pop()!;
 
   const g = await (await browser.newContext()).newPage();
