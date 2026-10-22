@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { RatingChart, type RatingPoint } from "@/components/RatingChart";
@@ -109,7 +110,9 @@ export default async function ProfilePage({ params }: { params: Params }) {
 
       {isMe && (
         <section className="flex flex-col gap-3" data-testid="solo-history">
-          <h2 className="text-lg">Your solo history</h2>
+          <h2 className="flex items-baseline justify-between text-lg">
+            Your solo history <Link className="text-sm link" href="/stats">All your stats →</Link>
+          </h2>
           <p className="text-xs text-muted">Only you can see this.</p>
           {solos && solos.length > 0 ? (
             <ul className="font-mono text-sm">

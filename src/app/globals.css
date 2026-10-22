@@ -27,6 +27,8 @@
   --success: #2e7d4a;
   /* Charts (validated with the dataviz palette validator against these surfaces). */
   --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
   --chart-grid: #e6e3d9;
   --text-secondary: #6b6860;
   /* Back-compat aliases used by a few components. */
@@ -52,6 +54,8 @@
   --danger: #ec6b5e;
   --success: #5fbf80;
   --series-1: #3987e5;
+  --series-2: #d95926;
+  --series-3: #199e70;
   --chart-grid: #3c3b37;
   --text-secondary: #a7a399;
   color-scheme: dark;

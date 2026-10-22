@@ -8,6 +8,7 @@ const LINKS = [
   { href: "/ranked", label: "Ranked", crown: true },
   { href: "/daily", label: "Daily" },
   { href: "/solo", label: "Solo" },
+  { href: "/stats", label: "Stats" },
   { href: "/leaderboard", label: "Leaderboard" },
   { href: "/settings", label: "Settings" },
 ];

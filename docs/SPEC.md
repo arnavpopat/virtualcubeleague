@@ -174,6 +174,26 @@ UI shows a countdown in local time). Both are **unrated**.
 - The Ranked page's live-room button is **Play a friend**; "Challenge a friend" always
   means a challenge link.
 
+### 2.6 Stats (free)
+Every player's own solves (all modes, filterable by mode), computed in the browser in a Web
+Worker. Signed-in players and guests with solves; logged out sees a sign-in prompt.
+- **Averages, WCA definitions:** aoN drops ~5% from each end (at least 1: ao5/ao12 drop 1,
+  ao50 3, ao100 5, ao1000 50) and means the rest; more DNFs than the trimmed count is a DNF.
+  moN (mo3) is a plain mean; any DNF is a DNF.
+- `/stats`: solves (and DNFs), mean, standard deviation, total time solving; personal bests
+  (current and best) for single, mo3, ao5, ao12, ao50, ao100, ao1000; the trend of rolling
+  ao5 / ao12 / ao100 over solve number; PB history (every new best single, ao5, ao12, ao100).
+- `/stats/history`: every solve, filter by mode, date range and DNFs, sort by date or time,
+  100 per page, CSV export (date, mode, time, DNF, moves, TPS, scramble, id).
+- `/stats/solve/[id]`: one solve with its replay (RLS decides who may see it), and
+  "Challenge a friend" for your own non-DNF solves.
+- `/stats/ranked`: rating, peak, record, win rate, current and best streak; win rate by the
+  opponent's rating relative to yours (5 bands, draws count half); how your time compared
+  with your opponent's in matches you both finished (1-second buckets; DNFs counted apart).
+  Ghost results count, against the ghost's rating and time.
+- The CFOP breakdown and Move log view are premium and come with the analysis engine
+  (Phases 9–11 premium).
+
 ## 3. Solving rules (all modes)
 
 - Inspection: 15s WCA-style. Timer starts on the first turn. Whole-cube
@@ -254,6 +274,7 @@ The async format makes cheating easy if unchecked. Minimum at launch:
 | `/daily/[kind]/[number]` | A past day's leaderboard |
 | `/daily/[kind]/[number]/[user]` | One player's attempts with replays |
 | `/c/[code]` | Challenge link: target time, one attempt, results, replay |
+| `/stats`, `/stats/history`, `/stats/solve/[id]`, `/stats/ranked` | The player's own stats (§ 2.6) |
 | `/weekly` | Weekly Comp + Live Final: "Coming soon", with Notify me (`profiles.settings.notify_weekly`, accounts only) |
 | `/share/[match]/[username]`, `/share/daily/[kind]/[number]/[user]` | Public result pages with preview images |
 | `/r/[code]` | Live room: lobby → race → results |
