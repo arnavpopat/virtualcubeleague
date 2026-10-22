@@ -37,7 +37,7 @@ export async function POST(request: Request) {
     .eq("user_id", user.id).eq("scramble", scramble);
   if (count) return NextResponse.json({ error: "already submitted" }, { status: 409 });
 
-  const { error } = await admin.rpc("solo_submit", {
+  const { data: id, error } = await admin.rpc("solo_submit", {
     p_user: user.id,
     p_scramble: scramble,
     p_time_ms: result.time_ms,
@@ -51,5 +51,5 @@ export async function POST(request: Request) {
     console.error("solo_submit failed", { user: user.id, error: error.message });
     return NextResponse.json({ error: "could not save" }, { status: 500 });
   }
-  return NextResponse.json({ solve: { time_ms: result.time_ms, qtm: result.qtm, tps: result.tps } });
+  return NextResponse.json({ solve: { id, time_ms: result.time_ms, qtm: result.qtm, tps: result.tps } });
 }

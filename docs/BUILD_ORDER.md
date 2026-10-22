@@ -122,6 +122,10 @@ Order agreed: 16 → 14 → 15 → 17 → 11 (free) → 9 → 12 → 10 / 11 (pr
   `tests/db/ghost_test.sql`, `tests/e2e/ghost.spec.ts`.
 - **Phase 14 — Daily Scramble + Daily Comp.** Done: migration `20261028000000_daily`,
   `tests/db/daily_test.sql`, `tests/e2e/daily.spec.ts`, `src/lib/daily/`, `/daily` pages.
+- **Phase 15 — Share cards + challenge links.** Done: migration `20261029000000_challenges`,
+  `tests/db/challenge_test.sql`, `tests/e2e/challenge.spec.ts`, `/c/[code]`,
+  `/share/daily/...`. Not done: challenges from live-room rounds (the SQL allows them;
+  no button yet).
 
 ## Phase 8 — Launch
 

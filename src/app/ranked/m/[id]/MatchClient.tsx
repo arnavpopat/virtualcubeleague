@@ -17,9 +17,12 @@ import { useHydrated } from "@/lib/useHydrated";
 import { useSettings } from "@/lib/useSettings";
 import { Crown } from "@/components/icons";
 import { btn } from "@/components/ui";
+import { ChallengeButton } from "@/components/ChallengeButton";
+import { ShareButton } from "@/components/ShareButton";
 import { GhostResult } from "./GhostResult";
 
 export interface SolveView {
+  id?: string;
   dnf: boolean;
   time_ms: number | null;
   qtm: number;
@@ -125,17 +128,7 @@ export function MatchClient({ myUsername, userId, match, mine, theirs, ghost }: 
     void submit(r.dnf ? { participant_id: participantId, dnf: true } : { participant_id: participantId, moves: r.log, inspection_ms: r.inspection_ms });
   }, [participantId, submit]);
 
-  const [shared, setShared] = useState<string | null>(null);
-  const share = async () => {
-    if (!myUsername) return;
-    const url = `${location.origin}/share/${match.id}/${myUsername}`;
-    if (navigator.share) {
-      await navigator.share({ url, title: "My VirtualCubeLeague result" }).catch(() => undefined);
-    } else {
-      await navigator.clipboard?.writeText(url);
-      setShared("Link copied");
-    }
-  };
+  const sharePath = myUsername ? `/share/${match.id}/${myUsername}` : null;
 
   const playAnother = async () => {
     const r = await enqueueRanked();
@@ -249,11 +242,14 @@ export function MatchClient({ myUsername, userId, match, mine, theirs, ghost }: 
             </p>
           )}
           {replayScramble && <Replay scramble={replayScramble} players={replayPlayers} settings={settings} />}
-          {myUsername && match.delta && (
-            <button onClick={share} className={btn("secondary", "sm")} data-testid="share-result">
-              {shared ?? "Share result"}
-            </button>
-          )}
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            {sharePath && match.delta && hydrated && (
+              <span data-testid="share-result">
+                <ShareButton url={`${location.origin}${sharePath}`} imageUrl={`${sharePath}/opengraph-image`} title="My VirtualCubeLeague result" label="Share result" />
+              </span>
+            )}
+            {mine?.id && !mine.dnf && <ChallengeButton solveId={mine.id} />}
+          </div>
           <button onClick={playAnother} className={btn("ranked", "md")} data-testid="play-another"><Crown size={16} />Play another</button>
         </div>
       )}

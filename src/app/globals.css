@@ -19,7 +19,7 @@
   --accent: #b5532f;
   --accent-hover: #9d4626;
   --accent-fg: #ffffff;
-  /* Second action color (Challenge a friend): blue, so it never reads as the ranked accent. */
+  /* Second action color (Play a friend, Challenge a friend): blue, never the ranked accent. */
   --friend: #2563b8;
   --friend-hover: #1d4f96;
   --friend-fg: #ffffff;

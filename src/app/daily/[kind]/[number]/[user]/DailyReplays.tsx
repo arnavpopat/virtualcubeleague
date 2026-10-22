@@ -2,6 +2,7 @@
 
 // Replays of one player's Daily attempts, one at a time.
 import { useState } from "react";
+import { ChallengeButton } from "@/components/ChallengeButton";
 import { Replay } from "@/components/Replay";
 import type { LogEntry } from "@/engine";
 import { showAttempt } from "@/lib/daily/results";
@@ -9,6 +10,7 @@ import { useSettings } from "@/lib/useSettings";
 import { pill } from "@/components/ui";
 
 interface Solve {
+  id: string;
   attempt_idx: number;
   dnf: boolean;
   time_ms: number | null;
@@ -17,7 +19,8 @@ interface Solve {
   moves: LogEntry[];
 }
 
-export function DailyReplays({ solves, name }: { solves: Solve[]; name: string }) {
+/** `challengeable`: my own solves on a day that's over, so each can become a challenge link. */
+export function DailyReplays({ solves, name, challengeable = false }: { solves: Solve[]; name: string; challengeable?: boolean }) {
   const { settings } = useSettings();
   const [i, setI] = useState(0);
   const s = solves[i];
@@ -34,6 +37,7 @@ export function DailyReplays({ solves, name }: { solves: Solve[]; name: string }
       )}
       <p className="font-mono text-sm text-muted">{s.scramble}</p>
       <Replay key={s.attempt_idx} scramble={s.scramble} players={[{ label: name, moves: s.moves, dnf: s.dnf }]} settings={settings} />
+      {challengeable && !s.dnf && <ChallengeButton key={s.id} solveId={s.id} label="Challenge a friend with this scramble" />}
     </div>
   );
 }

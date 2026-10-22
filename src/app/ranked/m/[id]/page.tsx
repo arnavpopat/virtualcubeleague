@@ -20,10 +20,10 @@ export default async function MatchPage({ params }: { params: Promise<{ id: stri
 
   // RLS: own solve always; the opponent's only once the match is resolved.
   const { data: solves } = await supabase
-    .from("solves").select("user_id, dnf, time_ms, qtm, tps, scramble, moves").eq("match_id", id);
+    .from("solves").select("id, user_id, dnf, time_ms, qtm, tps, scramble, moves").eq("match_id", id);
   type Row = NonNullable<typeof solves>[number];
   const toView = (s: Row): SolveView =>
-    ({ dnf: s.dnf, time_ms: s.time_ms, qtm: s.qtm, tps: s.tps, scramble: s.scramble, moves: (s.moves ?? []) as unknown as LogEntry[] });
+    ({ id: s.id, dnf: s.dnf, time_ms: s.time_ms, qtm: s.qtm, tps: s.tps, scramble: s.scramble, moves: (s.moves ?? []) as unknown as LogEntry[] });
   const view = (uid: string | undefined): SolveView | null => {
     const s = solves?.find((x) => x.user_id === uid);
     return s ? toView(s) : null;
@@ -33,7 +33,7 @@ export default async function MatchPage({ params }: { params: Promise<{ id: stri
   let ghost: GhostView | null = null;
   if (match.ghost && match.ghost_solve_id) {
     const { data: g } = await supabase
-      .from("solves").select("user_id, dnf, time_ms, qtm, tps, scramble, moves").eq("id", match.ghost_solve_id).maybeSingle();
+      .from("solves").select("id, user_id, dnf, time_ms, qtm, tps, scramble, moves").eq("id", match.ghost_solve_id).maybeSingle();
     if (g) ghost = { username: match.ghost.username, rating: match.ghost_rating ?? 1500, solve: toView(g) };
   }
 

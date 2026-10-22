@@ -150,6 +150,30 @@ UI shows a countdown in local time). Both are **unrated**.
   top 20 with flags; an admin can remove a result from the leaderboard (and restore it).
 - Daily solves count toward a player's best single.
 
+### 2.5 Sharing and challenge links
+- **Share pages** with link-preview images (1200×630): ranked results
+  (`/share/[match]/[username]`) and Daily results (`/share/daily/[kind]/[number]/[user]`,
+  by username, or user id for guests). **Only the sharer is named**: a ranked opponent
+  appears as a rating, other Daily players only as the field size. No scramble diagram:
+  it would publish a scramble that may still be in play (today's Daily) or ghost material
+  (ranked).
+- **Share button:** the system share sheet on phones; on desktop, copy the link and
+  download the preview image.
+- **Challenge links** (`/c/[code]`, 8 characters, room-code alphabet): "beat my time on
+  this scramble", from a finished, non-DNF solve whose scramble can no longer affect a
+  competition: solo, resolved ranked, resolved live rounds, past days' Daily solves,
+  other challenges. Never an open match or today's Daily. Offered on match results, after
+  a saved Solo solve, on your past Daily attempts and after taking a challenge.
+- The landing page works logged out (creator, target time, attempts so far); Start
+  creates a guest session. One attempt per person; not your own; not a scramble you've
+  already seen. Expires after 30 days. **Unrated**, and challenge solves don't count
+  toward best single. Same verification and inspection enforcement as ranked.
+- After your attempt: the results (creator's target included; guests as "Guest NNNN") and
+  a side-by-side replay against the creator. The creator sees every attempt.
+- A scramble shared through a challenge is public, so it's never used for a ghost match.
+- The Ranked page's live-room button is **Play a friend**; "Challenge a friend" always
+  means a challenge link.
+
 ## 3. Solving rules (all modes)
 
 - Inspection: 15s WCA-style. Timer starts on the first turn. Whole-cube
@@ -229,6 +253,8 @@ The async format makes cheating easy if unchecked. Minimum at launch:
 | `/daily/[kind]` | Play today's event (`scramble` or `comp`), result, leaderboard |
 | `/daily/[kind]/[number]` | A past day's leaderboard |
 | `/daily/[kind]/[number]/[user]` | One player's attempts with replays |
+| `/c/[code]` | Challenge link: target time, one attempt, results, replay |
+| `/share/[match]/[username]`, `/share/daily/[kind]/[number]/[user]` | Public result pages with preview images |
 | `/r/[code]` | Live room: lobby → race → results |
 | `/u/[username]` | Profile |
 | `/leaderboard` | Leaderboard |

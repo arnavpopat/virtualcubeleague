@@ -11,8 +11,8 @@ const ERRORS: Record<string, string> = {
   "rate limited": "You've created a lot of rooms recently. Try again in a bit.",
 };
 
-/** "Challenge a friend": create a live room (single solve; the host can change the format there) and go to it. */
-export function ChallengeFriend({ className = "" }: { className?: string }) {
+/** "Play a friend": create a live room (single solve; the host can change the format there) and go to it. */
+export function PlayFriend({ className = "" }: { className?: string }) {
   const router = useRouter();
   const hydrated = useHydrated();
   const [busy, setBusy] = useState(false);
@@ -37,7 +37,7 @@ export function ChallengeFriend({ className = "" }: { className?: string }) {
         className={btn("friend", "lg", `w-full ${className}`)}
       >
         <FriendsIcon />
-        {busy ? "Creating room…" : "Challenge a friend"}
+        {busy ? "Creating room…" : "Play a friend"}
       </button>
       {error && <p className="text-sm text-danger">{error}</p>}
     </div>

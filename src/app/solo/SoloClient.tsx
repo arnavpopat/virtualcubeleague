@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ChallengeButton } from "@/components/ChallengeButton";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SolveSurface, type SolveSurfaceHandle } from "@/components/SolveSurface";
 import { SessionStats } from "@/components/SessionStats";
@@ -54,6 +55,7 @@ export function SoloClient() {
   const [times, setTimes] = useState<SoloSolve[]>([]);
   const [last, setLast] = useState<SoloSolve | null>(null);
   const [saveStatus, setSaveStatus] = useState<"saving" | "saved" | "failed" | null>(null);
+  const [savedId, setSavedId] = useState<string | null>(null); // the last saved solve, for "Challenge a friend"
 
   // Signed in: random-state scrambles from the server, prefetched one ahead.
   const prefetched = useRef<Promise<ServerScramble | null> | null>(null);
@@ -83,6 +85,7 @@ export function SoloClient() {
     setScramble(s);
     setLast(null);
     setSaveStatus(null);
+    setSavedId(null);
     surface.current?.start(s);
     starting.current = false;
   }, [user]);
@@ -122,6 +125,7 @@ export function SoloClient() {
     const token = tokens.current.get(r.scramble);
     if (!v?.ok || !token) return; // anonymous, random-move or DNF: stays local
     tokens.current.delete(r.scramble);
+    setSavedId(null);
     setSaveStatus("saving");
     const res = await fetch("/api/solo/submit", {
       method: "POST",
@@ -129,6 +133,7 @@ export function SoloClient() {
       body: JSON.stringify({ scramble: r.scramble, token, moves: r.log, inspection_ms: r.inspection_ms }),
     }).catch(() => null);
     setSaveStatus(res?.ok ? "saved" : "failed");
+    if (res?.ok) setSavedId(((await res.json().catch(() => null)) as { solve?: { id?: string } } | null)?.solve?.id ?? null);
   }, []);
 
   const clear = () => {
@@ -160,6 +165,7 @@ export function SoloClient() {
             </>
           )}
         </p>
+        {phase === "done" && savedId && <ChallengeButton key={savedId} solveId={savedId} label="Challenge a friend with this scramble" />}
         <p className="text-xs text-muted">
           Esc resets · <kbd>?</kbd> keys · <kbd>`</kbd> perf overlay · <Link className="link" href="/settings">Settings</Link>
         </p>

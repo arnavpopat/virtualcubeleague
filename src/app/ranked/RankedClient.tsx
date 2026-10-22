@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ChallengeFriend } from "@/components/ChallengeFriend";
+import { PlayFriend } from "@/components/PlayFriend";
 import { RatingDelta } from "@/components/RatingDelta";
 import type { MatchRow } from "@/lib/ranked/data";
 import { enqueueRanked } from "@/lib/ranked/enqueue";
@@ -68,11 +68,11 @@ export function RankedClient({ userId, stats, history, joinedAt, matches }: Prop
             </button>
             {error && <p className="text-sm text-danger">{error}</p>}
           </div>
-          <ChallengeFriend />
+          <PlayFriend />
         </div>
         <p className="text-center text-xs text-muted">
           <span className="font-medium text-fg">Find match:</span> rated, one solve on the same scramble as your opponent.{" "}
-          <span className="font-medium text-fg">Challenge a friend:</span> live room with an invite link, unrated.
+          <span className="font-medium text-fg">Play a friend:</span> live room with an invite link, unrated.
         </p>
       </section>
 

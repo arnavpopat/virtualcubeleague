@@ -50,7 +50,9 @@ Read these before writing code, in this order:
   input outside React, zero per-frame allocation, interrupting animations.
 - Do not copy code from cstimer (GPL-3.0). Write the engine from the spec.
 - Do not use the word "Rubik's" anywhere in UI or marketing copy. Use "cube".
-- Private (link) matches and Daily events are **unrated**. Only matchmade Async
+- Share pages and preview images name **only the sharer**: a ranked opponent
+  appears as a rating, other players not at all. They never show a scramble.
+- Private (link) matches, Daily events and challenge links are **unrated**. Only matchmade Async
   Ranked (including ghost matches) affects rating.
 
 ## Commands
