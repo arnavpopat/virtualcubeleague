@@ -18,6 +18,9 @@ export type Database = {
         Row: {
           claimed_at: string | null
           created_at: string
+          ghost_rating: number | null
+          ghost_rd: number | null
+          ghost_solve_id: string | null
           id: string
           player_a: string
           player_b: string | null
@@ -25,6 +28,7 @@ export type Database = {
           rating_a: number
           rating_b: number | null
           resolved_at: string | null
+          resolved_vs_ghost: boolean
           scramble: string
           status: Database["public"]["Enums"]["match_status"]
           winner: string | null
@@ -32,6 +36,9 @@ export type Database = {
         Insert: {
           claimed_at?: string | null
           created_at?: string
+          ghost_rating?: number | null
+          ghost_rd?: number | null
+          ghost_solve_id?: string | null
           id?: string
           player_a: string
           player_b?: string | null
@@ -39,6 +46,7 @@ export type Database = {
           rating_a: number
           rating_b?: number | null
           resolved_at?: string | null
+          resolved_vs_ghost?: boolean
           scramble: string
           status?: Database["public"]["Enums"]["match_status"]
           winner?: string | null
@@ -46,6 +54,9 @@ export type Database = {
         Update: {
           claimed_at?: string | null
           created_at?: string
+          ghost_rating?: number | null
+          ghost_rd?: number | null
+          ghost_solve_id?: string | null
           id?: string
           player_a?: string
           player_b?: string | null
@@ -53,11 +64,19 @@ export type Database = {
           rating_a?: number
           rating_b?: number | null
           resolved_at?: string | null
+          resolved_vs_ghost?: boolean
           scramble?: string
           status?: Database["public"]["Enums"]["match_status"]
           winner?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "matches_ghost_solve_id_fkey"
+            columns: ["ghost_solve_id"]
+            isOneToOne: false
+            referencedRelation: "solves"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "matches_player_a_fkey"
             columns: ["player_a"]
@@ -735,6 +754,8 @@ export type Database = {
         Row: {
           claimed_at: string | null
           created_at: string | null
+          ghost_rating: number | null
+          ghost_solve_id: string | null
           id: string | null
           my_finished_at: string | null
           my_participant_id: string | null
@@ -745,10 +766,18 @@ export type Database = {
           rating_a: number | null
           rating_b: number | null
           resolved_at: string | null
+          resolved_vs_ghost: boolean | null
           status: Database["public"]["Enums"]["match_status"] | null
           winner: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "matches_ghost_solve_id_fkey"
+            columns: ["ghost_solve_id"]
+            isOneToOne: false
+            referencedRelation: "solves"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "matches_player_a_fkey"
             columns: ["player_a"]
@@ -884,6 +913,7 @@ export type Database = {
       }
       resolve_match_if_ready: { Args: { p_match: string }; Returns: undefined }
       resolve_round_if_ready: { Args: { p_round: string }; Returns: undefined }
+      resolve_vs_ghost: { Args: { p_match: string }; Returns: undefined }
       room_create: {
         Args: { p_format?: Database["public"]["Enums"]["room_format"] }
         Returns: string

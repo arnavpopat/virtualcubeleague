@@ -23,6 +23,8 @@ if [ "$r" = "resolved:2" ]; then echo "PASS: concurrent submits resolve exactly 
 $P >/dev/null <<'SQL'
 insert into auth.users (id) values ('f0000000-0000-0000-0000-00000000000f'),('f1000000-0000-0000-0000-00000000001f'),('f2000000-0000-0000-0000-00000000002f');
 update scrambles set used = false;
+-- Real-opponent matchmaking only: keep the match resolved above out of the ghost window.
+update matches set resolved_at = now() - interval '91 days' where status = 'resolved';
 insert into matches (id, scramble, player_a, rating_a) values ('33333333-0000-0000-0000-000000000003','U R2','f0000000-0000-0000-0000-00000000000f',1500);
 insert into participants (match_id, user_id) values ('33333333-0000-0000-0000-000000000003','f0000000-0000-0000-0000-00000000000f');
 SQL

@@ -17,6 +17,7 @@ import { useHydrated } from "@/lib/useHydrated";
 import { useSettings } from "@/lib/useSettings";
 import { Crown } from "@/components/icons";
 import { btn } from "@/components/ui";
+import { GhostResult } from "./GhostResult";
 
 export interface SolveView {
   dnf: boolean;
@@ -27,18 +28,27 @@ export interface SolveView {
   moves?: LogEntry[];
 }
 
+/** The solve this match compares me against when no real opponent was around. */
+export interface GhostView {
+  username: string;
+  rating: number;
+  solve: SolveView;
+}
+
 interface Props {
   myUsername: string | null;
   userId: string;
   match: MatchRow;
   mine: SolveView | null;
   theirs: SolveView | null;
+  /** Known once I've finished my solve. */
+  ghost: GhostView | null;
 }
 
 const DEADLINE_MS = 10 * 60 * 1000;
 const showTime = (s: SolveView | null) => (s === null ? "–" : s.dnf || s.time_ms === null ? "DNF" : formatTime(s.time_ms));
 
-export function MatchClient({ myUsername, userId, match, mine, theirs }: Props) {
+export function MatchClient({ myUsername, userId, match, mine, theirs, ghost }: Props) {
   const router = useRouter();
   const { settings } = useSettings();
   const hydrated = useHydrated();
@@ -133,23 +143,30 @@ export function MatchClient({ myUsername, userId, match, mine, theirs }: Props) 
     else router.push(`/ranked/m/${r.id}`);
   };
 
-  const opponentName = match.opponent?.username ?? null;
+  // Resolved one-sided against the ghost (nobody claimed it in 24h): the ghost is the opponent.
+  const vsGhost = match.resolved_vs_ghost && ghost !== null;
+  const ghostLabel = ghost ? `${ghost.username}'s ghost` : null;
+  const opponentName = vsGhost ? ghostLabel : (match.opponent?.username ?? null);
+  const opponentSolve = vsGhost ? ghost!.solve : theirs;
   // Once this page has started a solve, the cube (with its final time) stays up
   // through submitting and the result. Revisiting a finished match shows no cube.
   const solvedHere = stage === "solving" || stage === "submitting" || stage === "submitted";
   const resolved = match.status === "resolved";
-  // Once resolved, the live cube hands over to the replay (which opens on the final position).
-  const showCube = !resolved && (solvedHere || (open && !finished && !abandoned));
-  const replayScramble = mine?.scramble ?? theirs?.scramble;
+  // Once resolved (or the ghost result is in), the live cube hands over to the replay.
+  const showCube = !resolved && !(finished && ghost) && (solvedHere || (open && !finished && !abandoned));
+  const replayScramble = mine?.scramble ?? opponentSolve?.scramble ?? ghost?.solve.scramble;
+  // Against the ghost (instant result, or resolved vs the ghost) the replay is you vs the ghost.
+  const replayVs = resolved && !vsGhost ? { label: opponentName ?? "opponent", solve: theirs } : ghost && { label: ghostLabel!, solve: ghost.solve };
   const replayPlayers = useMemo<ReplayPlayer[]>(() => [
     { label: "you", moves: mine?.moves ?? [], dnf: mine?.dnf ?? true },
-    { label: match.opponent?.username ?? "opponent", moves: theirs?.moves ?? [], dnf: theirs?.dnf ?? true },
-  ], [mine, theirs, match.opponent?.username]);
+    { label: replayVs?.label ?? "opponent", moves: replayVs?.solve?.moves ?? [], dnf: replayVs?.solve?.dnf ?? true },
+  ], [mine, replayVs?.label, replayVs?.solve]);
+  const outcome = match.outcome ?? (match.winner === null ? "draw" : match.winner === userId ? "win" : "loss");
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col items-center gap-6 px-4 py-8" data-testid="match" data-status={match.status}>
       <p className="text-sm text-muted">
-        Ranked · {opponentName ? `vs ${opponentName}` : match.status === "open" ? "opponent not found yet" : ""}
+        Ranked · {opponentName ? `vs ${opponentName}` : match.status === "open" ? (ghostLabel ? `vs ${ghostLabel}` : "opponent not found yet") : ""}
       </p>
 
       {showCube && (
@@ -191,7 +208,15 @@ export function MatchClient({ myUsername, userId, match, mine, theirs }: Props) 
         </div>
       )}
 
-      {open && finished && (
+      {open && finished && ghost && mine && (
+        <>
+          <GhostResult mine={mine} ghost={ghost} claimedBy={match.status === "both_claimed" ? (match.opponent?.username ?? "Someone") : null} />
+          {replayScramble && <Replay scramble={replayScramble} players={replayPlayers} settings={settings} />}
+          <button onClick={playAnother} className={btn("ranked", "md")} data-testid="play-another"><Crown size={16} />Play another</button>
+        </>
+      )}
+
+      {open && finished && !(ghost && mine) && (
         <div className="flex flex-col items-center gap-3 text-center" data-testid="waiting">
           {!showCube && <p className="font-mono text-4xl">{showTime(mine ?? submitted?.solve ?? null)}</p>}
           <p className="text-muted">
@@ -205,13 +230,18 @@ export function MatchClient({ myUsername, userId, match, mine, theirs }: Props) 
       {match.status === "resolved" && (
         <div className="flex flex-col items-center gap-4 text-center" data-testid="result">
           <p className="text-3xl font-semibold" data-testid="outcome">
-            {match.winner === null ? "Draw" : match.winner === userId ? "You won" : "You lost"}
+            {outcome === "draw" ? "Draw" : outcome === "win" ? "You won" : "You lost"}
           </p>
+          {vsGhost && (
+            <p className="max-w-md text-sm text-muted" data-testid="vs-ghost">
+              Nobody claimed this match within 24 hours, so it was rated against {ghostLabel}.
+            </p>
+          )}
           <div className="grid grid-cols-2 gap-x-10 gap-y-1 font-mono">
             <span className="text-sm text-muted">you</span>
             <span className="text-sm text-muted">{opponentName ?? "opponent"}</span>
             <span className="text-2xl" data-testid="my-time">{showTime(mine)}</span>
-            <span className="text-2xl" data-testid="their-time">{showTime(theirs)}</span>
+            <span className="text-2xl" data-testid="their-time">{showTime(opponentSolve)}</span>
           </div>
           {match.delta && (
             <p className="font-mono" data-testid="rating-change">

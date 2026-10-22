@@ -71,9 +71,14 @@ body: {
 {
   solve: { time_ms, qtm, tps, dnf },
   match?: { status, opponent_finished: boolean, result?: 'win'|'loss'|'draw',
-            opponent_time_ms?: number, rating_before?, rating_after? }
+            opponent_time_ms?: number, rating_before?, rating_after?,
+            // ghost match, once you've submitted: the instant, unrated comparison
+            ghost?: { username, rating, time_ms, result: 'win'|'loss'|'draw' } }
 }
 ```
+The ghost's solve itself (for the replay) is readable through RLS
+(`solves_read_ghost`) by the match's `player_a` once they've finished.
+`my_matches` also returns `ghost_solve_id`, `ghost_rating`, `resolved_vs_ghost`.
 
 ### `GET /api/solo/scramble`
 Signed in only. Returns `{ scramble, token }`: a random-state scramble from
@@ -182,6 +187,6 @@ goes through RPC + Presence.
 Random-state 3x3 scrambles come from `cubing/scramble`, server-side only
 (`src/lib/scramble/generate.ts`; `serverExternalPackages` in next.config).
 The original plan was a Supabase Edge Function; it was replaced by the tested
-Next.js refill route above, triggered by `pg_cron` + `pg_net` in production
-(see `docs/TODO.md`). cubing.js starts a worker, which is unverified on the
+Next.js refill route above, triggered by the `vcl-scramble-refill` `pg_cron` job
+(`pg_net`, every 5 minutes). cubing.js starts a worker, which is unverified on the
 Edge runtime.

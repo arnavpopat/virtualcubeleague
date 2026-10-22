@@ -1,8 +1,20 @@
 import { defineConfig, devices } from "@playwright/test";
 import { loadEnvConfig } from "@next/env";
 
-// Tests that talk to Supabase (auth.spec.ts) read keys from .env.local, like the app does.
-loadEnvConfig(process.cwd());
+import { readFileSync } from "node:fs";
+
+// Tests that talk to Supabase read keys from .env.local (the dev project), like the app does.
+// Smoke-testing production (E2E_BASE_URL=https://virtualcubeleague.com) needs production's
+// keys instead, or test users land in dev while the site reads prod: set
+// E2E_ENV_FILE=.env.prod.local.
+if (process.env.E2E_ENV_FILE) {
+  for (const line of readFileSync(process.env.E2E_ENV_FILE, "utf8").split("\n")) {
+    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
+    if (m) process.env[m[1]] = m[2].replace(/^["']|["']$/g, "");
+  }
+} else {
+  loadEnvConfig(process.cwd());
+}
 
 export default defineConfig({
   testDir: "tests/e2e",

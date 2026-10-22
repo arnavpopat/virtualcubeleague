@@ -63,18 +63,29 @@ pnpm test:watch
 pnpm e2e              # playwright test
 pnpm lint
 pnpm typecheck        # tsc --noEmit
-pnpm test:db          # schema tests on a THROWAWAY plain Postgres (PG* env vars), never Supabase
+pnpm test:db          # schema tests on a THROWAWAY plain Postgres (PG* env vars), never Supabase;
+                      # also fails if schema.sql and supabase/migrations/ describe different schemas
 supabase db push      # apply new migrations to the linked hosted project
 pnpm gen:types        # supabase gen types typescript --linked > src/lib/database.types.ts
 ```
 
-Supabase is a **hosted** dev project (ref `cdjdsyqairsvtnbborxx`, linked via
-`supabase link`), not local Docker. Keys live in `.env.local` (git-ignored).
+Supabase has two **hosted** projects (no local Docker):
+
+- **Production** `cdjdsyqairsvtnbborxx`: virtualcubeleague.com. Real players.
+  Keys in `.env.prod.local`. Has both crons (housekeeping, scramble refill).
+- **Dev** `hasubfdvcnxmlkdmstud`: local development and e2e tests. Keys in
+  `.env.dev.local`; `.env.local` is a copy of it (what `next dev`, Playwright and
+  scripts read). The CLI is linked here. No refill cron: top up the pool with
+  `pnpm scrambles:refill`.
+
+All `.env*` files are git-ignored; never print or commit their values.
 Schema changes: edit `supabase/schema.sql`, add a new timestamped file in
 `supabase/migrations/` with just the change, run `pnpm test:db`, then
-`supabase db push`. Never edit a migration that has already been pushed.
-`supabase db reset --linked` wipes the hosted DB; only while it holds no
-real data. Port 3000 may be taken by another local app; use `next dev -p 3100`.
+`supabase db push` (dev), run the tests, and only then push to production:
+`supabase link --project-ref cdjdsyqairsvtnbborxx && supabase db push`, then
+link back to dev. Never edit a migration that has already been pushed.
+`supabase db reset --linked` wipes the linked DB: never against production.
+Port 3000 may be taken by another local app; use `next dev -p 3100`.
 Never run `next build` into `.next` while a dev server may be running (it
 breaks it): use `pnpm build:check` (outputs to `.next-build`). e2e runs its own
 dev server on port 3200 with `.next-e2e`.
@@ -87,14 +98,16 @@ dev server on port 3200 with `.next-e2e`.
   and PRs get preview URLs
   (`virtualcubeleague-git-<branch>-arnavpopat2009-gmailcoms-projects.vercel.app`),
   which sit behind Vercel login by default.
-- Production and previews currently use the same hosted **dev** Supabase
-  project as local development (separate prod project in Phase 8).
+- Production uses the production Supabase project. Vercel **Preview** env vars
+  should point at the dev project, so preview deploys never touch real data.
 - Vercel env vars: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`
   (public by design), `SUPABASE_SERVICE_ROLE_KEY` (Sensitive). `NEXT_PUBLIC_*`
   values are baked in at build time: changing them needs a redeploy.
 - Supabase Auth redirect allowlist must include the production URL and the
   preview wildcard, or emailed links fall back to the Site URL.
 - Smoke-test a deploy with Playwright: `E2E_BASE_URL=<url> pnpm exec playwright test <spec>`.
+  Against production, add `E2E_ENV_FILE=.env.prod.local` so test users are created
+  (and cleaned up) in the database the site actually uses.
 
 ## Project layout
 
@@ -113,7 +126,7 @@ src/
 supabase/
   schema.sql        full schema; keep this the single source of truth
   seed.sql
-  functions/        Supabase Edge Functions (scramble generation)
+  migrations/       timestamped migrations (applied with `supabase db push`)
 docs/
 tests/
   engine/           vitest, exhaustive engine tests

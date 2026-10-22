@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import type { LogEntry } from "@/engine";
 import { loadMatch } from "@/lib/ranked/data";
 import { createClient } from "@/lib/supabase/server";
-import { MatchClient, type SolveView } from "./MatchClient";
+import { type GhostView, MatchClient, type SolveView } from "./MatchClient";
 
 export const metadata: Metadata = { title: "Ranked match · VirtualCubeLeague" };
 
@@ -21,12 +21,21 @@ export default async function MatchPage({ params }: { params: Promise<{ id: stri
   // RLS: own solve always; the opponent's only once the match is resolved.
   const { data: solves } = await supabase
     .from("solves").select("user_id, dnf, time_ms, qtm, tps, scramble, moves").eq("match_id", id);
+  type Row = NonNullable<typeof solves>[number];
+  const toView = (s: Row): SolveView =>
+    ({ dnf: s.dnf, time_ms: s.time_ms, qtm: s.qtm, tps: s.tps, scramble: s.scramble, moves: (s.moves ?? []) as unknown as LogEntry[] });
   const view = (uid: string | undefined): SolveView | null => {
     const s = solves?.find((x) => x.user_id === uid);
-    return s
-      ? { dnf: s.dnf, time_ms: s.time_ms, qtm: s.qtm, tps: s.tps, scramble: s.scramble, moves: (s.moves ?? []) as unknown as LogEntry[] }
-      : null;
+    return s ? toView(s) : null;
   };
+
+  // The ghost's solve: RLS returns it only once I've finished mine (match.ghost is set then too).
+  let ghost: GhostView | null = null;
+  if (match.ghost && match.ghost_solve_id) {
+    const { data: g } = await supabase
+      .from("solves").select("user_id, dnf, time_ms, qtm, tps, scramble, moves").eq("id", match.ghost_solve_id).maybeSingle();
+    if (g) ghost = { username: match.ghost.username, rating: match.ghost_rating ?? 1500, solve: toView(g) };
+  }
 
   const { data: me } = await supabase.from("profiles").select("username").eq("id", user.id).maybeSingle();
   return (
@@ -36,6 +45,7 @@ export default async function MatchPage({ params }: { params: Promise<{ id: stri
       match={match}
       mine={view(user.id)}
       theirs={view(match.opponent?.id)}
+      ghost={ghost}
     />
   );
 }

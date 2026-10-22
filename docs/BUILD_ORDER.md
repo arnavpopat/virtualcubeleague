@@ -113,7 +113,21 @@ Ask before deviating from the stack or spec.
   image. Shows only the sharer (username, time, result, rating change); the
   opponent appears as a rating. Default site OG image too.
 
+## Phases 9–17 — Spec 2
+
+Specified in `new_docs/SPEC_2.md` (folded into these docs as each phase lands).
+Order agreed: 16 → 14 → 15 → 17 → 11 (free) → 9 → 12 → 10 / 11 (premium) / 13.
+
+- **Phase 16 — Ghost matches.** Done: migration `20261027000000_ghost_matches`,
+  `tests/db/ghost_test.sql`, `tests/e2e/ghost.spec.ts`.
+
 ## Phase 8 — Launch
+
+Done differently than planned: the existing Supabase project stayed as
+production (real players) and a new project became dev/test (see CLAUDE.md).
+Still open: spend caps, Realtime "Allow public access" off on production,
+PostHog (optional).
+
 - Vercel project, env vars, Supabase prod project, run migrations.
 - Enable `vcl-scramble-refill` cron with vault secret.
 - Realtime settings: turn **off** "Allow public access" (room channels are

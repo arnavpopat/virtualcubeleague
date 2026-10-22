@@ -28,7 +28,7 @@ export default async function Image({ params }: { params: Promise<{ match: strin
             )}
           </div>
           <div style={{ fontSize: 28, color: "#a7a399" }}>
-            {r ? `vs a ${Math.round(r.opponentRating)}-rated opponent · virtualcubeleague.com` : "virtualcubeleague.com"}
+            {r ? `vs a ${Math.round(r.opponentRating)}-rated ${r.vsGhost ? "ghost" : "opponent"} · virtualcubeleague.com` : "virtualcubeleague.com"}
           </div>
         </div>
         <img src={logo} width={300} height={300} alt="" style={{ alignSelf: "center" }} />

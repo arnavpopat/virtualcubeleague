@@ -31,7 +31,7 @@ export default async function SharePage({ params }: { params: Params }) {
         {Math.round(r.ratingBefore)} → {Math.round(r.ratingAfter)}{" "}
         <span className={delta >= 0 ? "text-success" : "text-danger"}>({delta >= 0 ? `+${delta}` : `−${-delta}`})</span>
       </p>
-      <p className="text-sm text-muted">vs a {Math.round(r.opponentRating)}-rated opponent, same scramble</p>
+      <p className="text-sm text-muted">vs a {Math.round(r.opponentRating)}-rated {r.vsGhost ? "ghost" : "opponent"}, same scramble</p>
       <Link href="/" className={btn("ranked", "lg")}>
         <Crown />Play on VirtualCubeLeague
       </Link>

@@ -11,14 +11,15 @@ Browser (Next.js client)
           ▼
 Vercel (Next.js App Router)
   ├─ Route handlers / Server Actions   thin: validate, call RPC
-  └─ src/engine (same code)            replay verification
-          │
-          ▼
-Supabase
+  ├─ src/engine (same code)            replay verification
+  └─ /api/admin/scrambles/refill       cubing.js random-state scrambles (Node)
+          │                                   ▲
+          ▼                                   │ pg_cron + pg_net, every 5 min
+Supabase                                      │
   ├─ Postgres + RLS       all state; SQL functions for atomic ops & ratings
-  ├─ Auth                 magic link, Google, anonymous
-  ├─ Realtime             Broadcast + Presence for live rooms
-  └─ Edge Function        `scramble` (cubing.js random-state)
+  ├─ Auth                 email + password, Google, anonymous
+  ├─ Realtime             Broadcast + Presence for live rooms (private channels)
+  └─ pg_cron              housekeeping (every minute), scramble refill
 ```
 
 Design goals, in priority order: fairness (server verifies everything),
@@ -55,7 +56,12 @@ client ──rpc ranked_enqueue()──▶ Postgres
         LIMIT 1 FOR UPDATE SKIP LOCKED;
      2. if found: UPDATE match SET player_b=me, rating_b=my_rating,
                   status='both_claimed' RETURNING id
-        else:     INSERT match (player_a=me, rating_a=my_rating,
+     3. else, a ghost: the closest-rated clean solve (±200 at the time) in a
+        match resolved in the last 90 days whose scramble I haven't seen and
+        that has no live match (unique index matches_live_scramble):
+                  INSERT match (player_a=me, scramble=<that scramble>,
+                  ghost_solve_id, ghost_rating, ghost_rd) RETURNING id
+     4. else:     INSERT match (player_a=me, rating_a=my_rating,
                   scramble=<pulled from scramble_pool>) RETURNING id
      3. return match id (scramble NOT returned)
 ```
@@ -108,7 +114,9 @@ beats reimplementing cube logic in plpgsql.
   abandoning costs rating.)
 - claimed match whose claimer never pressed Start within 10 min → claim
   released, match back to `open` (the claimer never saw the scramble).
-- matches `open` older than 24h → `bye` (no rating change; the creator's
+- matches `open` older than 24h with a ghost → `resolve_vs_ghost()`: rated,
+  one-sided, against the ghost (`resolved_vs_ghost`). This runs first.
+- other matches `open` older than 24h → `bye` (no rating change; the creator's
   solve becomes a solo solve). If the creator DNF'd, they still take a loss.
 - live rooms idle > 2h → `expired`.
 
