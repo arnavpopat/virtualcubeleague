@@ -10,15 +10,19 @@ import { enqueueRanked } from "@/lib/ranked/enqueue";
 import { useHydrated } from "@/lib/useHydrated";
 import { Crown } from "@/components/icons";
 import { btn } from "@/components/ui";
+import type { HistoryRow } from "@/lib/ratingHistory";
 import { RankCard, type RankStats } from "./RankCard";
+import { RatingHistory } from "./RatingHistory";
 
 interface Props {
   userId: string;
   stats: RankStats;
+  history: HistoryRow[];
+  joinedAt: string;
   matches: MatchRow[];
 }
 
-export function RankedClient({ userId, stats, matches }: Props) {
+export function RankedClient({ userId, stats, history, joinedAt, matches }: Props) {
   const router = useRouter();
   const hydrated = useHydrated();
   const [busy, setBusy] = useState(false);
@@ -71,6 +75,8 @@ export function RankedClient({ userId, stats, matches }: Props) {
           <span className="font-medium text-fg">Challenge a friend:</span> live room with an invite link, unrated.
         </p>
       </section>
+
+      <RatingHistory rows={history} rating={stats.rating} joinedAt={joinedAt} />
 
       {waiting.length > 0 && (
         <section className="flex flex-col gap-2">

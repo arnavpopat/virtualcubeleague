@@ -26,13 +26,13 @@ export function RankCard({ s }: { s: RankStats }) {
   return (
     <section className={`${card} mx-auto flex w-full max-w-lg flex-col gap-4 p-5`} style={color} data-testid="rank-card">
       <div className="flex items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <div className="text-4xl font-bold tabular-nums tracking-tight" data-testid="rank-rating">
             {Math.round(s.rating).toLocaleString("en-US")}
           </div>
-          <div className="flex items-baseline gap-2 whitespace-nowrap">
+          <div className="flex flex-wrap items-baseline gap-x-2">
             <span className="text-base font-semibold text-[var(--tier-l)] dark:text-[var(--tier-d)]" data-testid="rank-tier">{tier.name}</span>
-            <span className="font-mono text-xs text-muted">±{s.rd}{s.provisional && " · provisional"}</span>
+            <span className="whitespace-nowrap font-mono text-xs text-muted">±{s.rd}{s.provisional && " · provisional"}</span>
           </div>
         </div>
         <Link

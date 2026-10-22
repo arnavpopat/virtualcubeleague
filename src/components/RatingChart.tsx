@@ -26,7 +26,16 @@ function ticks(min: number, max: number): number[] {
   return out;
 }
 
-export function RatingChart({ points }: { points: RatingPoint[] }) {
+interface Props {
+  points: RatingPoint[];
+  /** Accessible name; shown as the caption unless hideTitle (a parent heading already names it). */
+  title?: string;
+  hideTitle?: boolean;
+  /** Shown instead of the chart when there are fewer than two points. */
+  empty?: string;
+}
+
+export function RatingChart({ points, title = "Rating", hideTitle = false, empty = "The rating graph appears after your first ranked match." }: Props) {
   const [hover, setHover] = useState<number | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const titleId = useId();
@@ -43,7 +52,7 @@ export function RatingChart({ points }: { points: RatingPoint[] }) {
   }, [points]);
 
   if (points.length < 2) {
-    return <p className="text-sm text-muted">The rating graph appears after your first ranked match.</p>;
+    return <p className="py-8 text-center text-sm text-muted" data-testid="rating-chart-empty">{empty}</p>;
   }
 
   const last = points.length - 1;
@@ -57,7 +66,7 @@ export function RatingChart({ points }: { points: RatingPoint[] }) {
 
   return (
     <figure className="flex flex-col gap-2" data-testid="rating-chart">
-      <figcaption id={titleId} className="text-lg font-semibold">Rating</figcaption>
+      <figcaption id={titleId} className={hideTitle ? "sr-only" : "text-lg font-semibold"}>{title}</figcaption>
       <div className="relative">
         <svg
           ref={svgRef}

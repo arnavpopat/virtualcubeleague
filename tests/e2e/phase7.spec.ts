@@ -123,13 +123,16 @@ test("share a result: public page shows only the sharer; preview image renders",
   expect(img.headers()["content-type"]).toContain("image/png");
 });
 
-test("ranked page: rating card with tier, progress, place and stats", async ({ browser }) => {
+test("ranked page: rating card with tier, progress, place and stats; rating history", async ({ browser }) => {
   // Provisional (rd 350) so this throwaway player never shows on the real leaderboard.
   const p = await user("card", { rating: 1639, rd: 350, wins: 3, losses: 1, draws: 0 });
-  await admin.from("rating_history").insert(["win", "win", "loss", "win"].map((outcome, i) => ({
-    user_id: p.id, outcome, rating_before: 1600 + i, rating_after: 1601 + i, rd_after: 350,
-    created_at: new Date(Date.now() - (4 - i) * 60_000).toISOString(),
-  })));
+  const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+  await admin.from("rating_history").insert([
+    { outcome: "win", rating_before: 1500, rating_after: 1560, created_at: ago(60) },
+    { outcome: "win", rating_before: 1560, rating_after: 1660, created_at: ago(20) },
+    { outcome: "loss", rating_before: 1660, rating_after: 1600, created_at: ago(3) },
+    { outcome: "win", rating_before: 1600, rating_after: 1639, created_at: ago(0.001) },
+  ].map((r) => ({ ...r, user_id: p.id, rd_after: 350 })));
   const { data: link } = await admin.auth.admin.generateLink({ type: "magiclink", email: p.email });
   const page = await (await browser.newContext()).newPage();
   await page.goto(`/auth/confirm?token_hash=${link!.properties!.hashed_token}&type=magiclink&next=/ranked`);
@@ -146,4 +149,17 @@ test("ranked page: rating card with tier, progress, place and stats", async ({ b
   await expect(page.getByTestId("rank-place")).toHaveText(/^#[\d,]+$/);
   await expect(page.getByTestId("rank-place")).toHaveAttribute("href", "/leaderboard");
   await expect(page.getByTestId("play-ranked")).toBeVisible();
+
+  // Rating history: change this week / month, peak, and the 7 / 30 / all-time ranges.
+  const hist = page.getByTestId("rating-history");
+  await expect(hist.getByTestId("hist-week")).toHaveText("−21");
+  await expect(hist.getByTestId("hist-month")).toHaveText("+79");
+  await expect(hist.getByTestId("hist-peak")).toHaveText("1,660");
+  const rows = hist.locator("table tbody tr");
+  await expect(rows).toHaveCount(4); // 30 days (default): start + 3 matches
+  await hist.getByTestId("range-7d").click();
+  await expect(rows).toHaveCount(3);
+  await hist.getByTestId("range-all").click();
+  await expect(rows).toHaveCount(5);
+  await expect(hist.getByTestId("range-all")).toHaveAttribute("aria-pressed", "true");
 });

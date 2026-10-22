@@ -23,15 +23,18 @@ export default async function RankedPage() {
     );
   }
   const { data: profile } = await supabase
-    .from("profiles").select("username, rating, rd, rating_updated_at, wins, losses, draws").eq("id", user.id).single();
+    .from("profiles").select("username, rating, rd, rating_updated_at, wins, losses, draws, created_at").eq("id", user.id).single();
   if (!profile?.username) redirect("/onboarding?next=/ranked");
 
   const [matches, { data: history }, { data: rank }] = await Promise.all([
     loadMyMatches(supabase, user.id),
-    supabase.from("rating_history").select("outcome").eq("user_id", user.id).order("created_at"),
+    // Newest 1000 (the API's row cap), so the recent end is never cut off.
+    supabase.from("rating_history").select("outcome, rating_before, rating_after, created_at")
+      .eq("user_id", user.id).order("created_at", { ascending: false }).limit(1000),
     supabase.rpc("player_rank", { p_user: user.id }),
   ]);
-  const { current, best } = winStreaks((history ?? []).map((h) => h.outcome));
+  const rows = (history ?? []).reverse(); // oldest first
+  const { current, best } = winStreaks(rows.map((h) => h.outcome));
   const stats: RankStats = {
     rating: profile.rating,
     rd: Math.round(effectiveRd(profile.rd, profile.rating_updated_at)),
@@ -42,5 +45,5 @@ export default async function RankedPage() {
     streak: current,
     bestStreak: best,
   };
-  return <RankedClient userId={user.id} stats={stats} matches={matches} />;
+  return <RankedClient userId={user.id} stats={stats} history={rows} joinedAt={profile.created_at} matches={matches} />;
 }
