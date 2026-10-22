@@ -254,6 +254,7 @@ The async format makes cheating easy if unchecked. Minimum at launch:
 | `/daily/[kind]/[number]` | A past day's leaderboard |
 | `/daily/[kind]/[number]/[user]` | One player's attempts with replays |
 | `/c/[code]` | Challenge link: target time, one attempt, results, replay |
+| `/weekly` | Weekly Comp + Live Final: "Coming soon", with Notify me (`profiles.settings.notify_weekly`, accounts only) |
 | `/share/[match]/[username]`, `/share/daily/[kind]/[number]/[user]` | Public result pages with preview images |
 | `/r/[code]` | Live room: lobby → race → results |
 | `/u/[username]` | Profile |

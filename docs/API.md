@@ -33,7 +33,9 @@ Client reads (RLS + column grants): `my_matches` view (includes
 `solves` of others once you've finished that day's attempts, or once the day is over.
 
 Clients may `update` only `profiles.username`, `profiles.keymap`, and
-`profiles.settings` on their own row.
+`profiles.settings` on their own row. `settings` holds keys from several writers
+(`colors`, `animationMs`, `theme`, `notify_weekly`): merge into it
+(`src/lib/profileSettings.ts`), never replace it.
 
 ### Daily (docs/SPEC.md § 2.4)
 

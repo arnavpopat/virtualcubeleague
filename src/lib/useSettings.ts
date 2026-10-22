@@ -3,6 +3,7 @@
 // Settings with account sync: localStorage always; profiles.keymap/settings too
 // when signed in. On first sign-in, local settings are copied to the account.
 import { useCallback, useEffect, useRef, useState } from "react";
+import { patchProfileSettings } from "@/lib/profileSettings";
 import { type Settings, DEFAULT_SETTINGS, loadSettings, parseSettings, saveSettings } from "@/lib/settings";
 import { createClient } from "@/lib/supabase/client";
 import { applyTheme, currentTheme, isThemePref } from "@/lib/theme";
@@ -54,8 +55,5 @@ export function useSettings(): { settings: Settings; update: (s: Settings) => vo
 }
 
 async function pushToProfile(userId: string, s: Settings) {
-  await createClient()
-    .from("profiles")
-    .update({ keymap: s.keymap, settings: { colors: s.colors, animationMs: s.animationMs, theme: currentTheme() } })
-    .eq("id", userId);
+  await patchProfileSettings(userId, { colors: s.colors, animationMs: s.animationMs, theme: currentTheme() }, { keymap: s.keymap });
 }

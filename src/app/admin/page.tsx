@@ -20,7 +20,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     .order("created_at", { ascending: false })
     .limit(100);
   q = all ? q.not("flags", "eq", "{}") : q.overlaps("flags", SUSPICIOUS_FLAGS);
-  const { data: solves } = await q;
+  const [{ data: solves }, { count: weeklyInterest }] = await Promise.all([
+    q,
+    admin.from("profiles").select("id", { count: "exact", head: true }).eq("settings->>notify_weekly", "true"),
+  ]);
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-10">
@@ -32,6 +35,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       </header>
       <p className="text-sm text-muted">
         Flags never block a solve; they mark it for review here. Latest 100.
+      </p>
+      <p className="text-sm text-muted" data-testid="admin-weekly-interest">
+        Weekly Comp: {weeklyInterest ?? 0} {weeklyInterest === 1 ? "player wants" : "players want"} to be notified.
       </p>
       <DailyReview />
       <h2 className="text-xl">All flagged solves</h2>

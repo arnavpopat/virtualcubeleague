@@ -122,6 +122,7 @@ test("challenge a friend from a solo solve", async ({ browser }) => {
   // A slow session check (as on production): Space right away must still give a saved solve.
   await page.route("**/auth/v1/user", async (r) => { await new Promise((ok) => setTimeout(ok, 3000)); await r.continue(); });
   await signIn(page, sam.email, "/solo");
+  await page.locator("canvas").first().waitFor(); // the cube is mounted and listening for keys
   await page.keyboard.press("Space");
   await expect(page.getByTestId("phase")).toHaveAttribute("data-phase", "inspecting");
   const scramble = (await page.getByTestId("scramble").textContent())!.trim();

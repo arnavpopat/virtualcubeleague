@@ -29,6 +29,7 @@ export default function PrivacyPage() {
         <li>To run the game: matchmaking, ratings, leaderboards, replays, and your solve history.</li>
         <li>To keep play fair: we analyze move logs and timing to detect cheating, such as macros or computer solvers.</li>
         <li>To secure and debug the service.</li>
+        <li>If you turn on &quot;Notify me&quot; for the Weekly Comp, we&apos;ll send you one email when it launches.</li>
       </ul>
       <p>We don&apos;t sell your data, show ads, or use your data for advertising.</p>
 
