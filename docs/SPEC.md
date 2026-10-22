@@ -27,7 +27,11 @@ later (`puzzle` column everywhere a scramble appears).
   a. **Joins an open match**: finds a match created by another player with a
      rating near theirs where that player has already solved (or is solving),
      or
-  b. **Creates a new match** with a fresh scramble; this player becomes
+  b. **Creates a ghost match** when nobody near their rating has an open
+     match: it reuses the scramble of a recently resolved match that has a
+     clean, rated solve by a player near their rating (the **ghost**; see
+     "Ghost matches" below), or
+  c. **Creates a new match** with a fresh scramble; this player becomes
      `player_a`. The match stays open until another player claims it.
 - Both players get **the same scramble**. No scramble luck.
 - Player sees the scramble only when they press **Start**. Pressing Start is a
@@ -66,7 +70,30 @@ later (`puzzle` column everywhere a scramble appears).
 - If an open match is not claimed within 24h, it resolves as a **bye**
   (no rating change, counts as a completed solo solve). Exception: if the
   creator DNF'd, they still take a loss, scored against a same-rated
-  provisional opponent, so abandoning is never free.
+  provisional opponent, so abandoning is never free. A match with a ghost
+  never becomes a bye while its ghost exists (below).
+
+#### Ghost matches
+So a player always gets a match, even when nobody near their rating is
+online.
+- Order of preference: a real open match near your rating (always first),
+  then a ghost, then a fresh scramble.
+- Ghost eligibility: a non-DNF, unflagged solve in a match resolved in the
+  last 90 days, by a player whose rating then was within ±200 of yours; never
+  your own or your last opponent's, never the deleted-player placeholder,
+  never a scramble you've seen, and at most one live match per scramble.
+- Nothing about the ghost shows before you submit. After submitting you see
+  an **instant, unrated** result ("Against carl's ghost (1488): you won by
+  1.21s.") and a replay against the ghost.
+- The match **stays open**. If a real player claims it, the normal two-sided
+  rated result applies and the ghost is ignored.
+- If nobody claims it within 24h, it resolves **rated, one-sided, against the
+  ghost**: your rating moves (against the ghost player's rating at the time of
+  their solve); theirs never changes. A DNF loses to the ghost. If the ghost's
+  solve has since been deleted, the match is a normal bye.
+- Known risk: someone could share a resolved scramble with a friend who later
+  gets it as a ghost. Mitigated by verification, flags and review; revisit if
+  it shows up in flagged solves.
 
 ### 2.3 Live Private Match
 - Any signed-in player creates a room and gets a link

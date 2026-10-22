@@ -85,9 +85,11 @@ export function RankedClient({ userId, stats, history, joinedAt, matches }: Prop
             {waiting.map((m) => (
               <li key={m.id} className="flex justify-between border-b border-line py-2">
                 <Link className="link" href={`/ranked/m/${m.id}`}>
-                  {m.opponent?.username ? `vs ${m.opponent.username}` : "Waiting for an opponent"}
+                  {m.opponent?.username ? `vs ${m.opponent.username}` : m.ghost ? `vs ${m.ghost.username}'s ghost` : "Waiting for an opponent"}
                 </Link>
-                <span className="text-muted">{m.status === "open" ? "not claimed yet" : "opponent still to play"}</span>
+                <span className="text-muted">
+                  {m.status === "open" ? (m.ghost ? "unrated until claimed, or 24h" : "not claimed yet") : "opponent still to play"}
+                </span>
               </li>
             ))}
           </ul>
@@ -103,10 +105,12 @@ export function RankedClient({ userId, stats, history, joinedAt, matches }: Prop
             {done.map((m) => (
               <li key={m.id} className="grid grid-cols-[1fr_auto_auto] gap-4 border-b border-line py-2">
                 <Link className="link" href={`/ranked/m/${m.id}`}>
-                  {m.status === "resolved" ? `vs ${m.opponent?.username ?? "?"}` : m.status === "bye" ? "Bye (unclaimed)" : "Cancelled"}
+                  {m.status === "resolved"
+                    ? m.resolved_vs_ghost ? `vs ${m.ghost?.username ?? "a"}'s ghost` : `vs ${m.opponent?.username ?? "?"}`
+                    : m.status === "bye" ? "Bye (unclaimed)" : "Cancelled"}
                 </Link>
                 <span className="font-mono">
-                  {m.status === "resolved" ? (m.winner === null ? "draw" : m.winner === userId ? "win" : "loss") : ""}
+                  {m.status === "resolved" ? (m.outcome ?? (m.winner === null ? "draw" : m.winner === userId ? "win" : "loss")) : ""}
                 </span>
                 <span className="w-12 text-right">{m.delta && <RatingDelta before={m.delta.before} after={m.delta.after} />}</span>
               </li>

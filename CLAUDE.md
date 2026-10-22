@@ -63,7 +63,8 @@ pnpm test:watch
 pnpm e2e              # playwright test
 pnpm lint
 pnpm typecheck        # tsc --noEmit
-pnpm test:db          # schema tests on a THROWAWAY plain Postgres (PG* env vars), never Supabase
+pnpm test:db          # schema tests on a THROWAWAY plain Postgres (PG* env vars), never Supabase;
+                      # also fails if schema.sql and supabase/migrations/ describe different schemas
 supabase db push      # apply new migrations to the linked hosted project
 pnpm gen:types        # supabase gen types typescript --linked > src/lib/database.types.ts
 ```

@@ -105,6 +105,11 @@ select set_config('request.jwt.claim.sub', :C, false);
 select count(*) as cvis from solves where match_id = :'m1' \gset
 select :cvis = 0 as ok \gset
 \if :ok \echo PASS: stranger cannot see match solves \else \echo FAIL: stranger sees solves \endif
+-- The matchmaking tests in this file are about real opponents. Age this match out of the
+-- 90-day ghost window so nobody gets a ghost of it here; ghost_test.sql covers ghosts.
+reset role;
+update matches set resolved_at = now() - interval '91 days' where id = :'m1';
+set role authenticated;
 
 -- ---- rooms ----
 select set_config('request.jwt.claim.sub', :A, false);

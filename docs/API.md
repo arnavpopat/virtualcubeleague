@@ -71,9 +71,14 @@ body: {
 {
   solve: { time_ms, qtm, tps, dnf },
   match?: { status, opponent_finished: boolean, result?: 'win'|'loss'|'draw',
-            opponent_time_ms?: number, rating_before?, rating_after? }
+            opponent_time_ms?: number, rating_before?, rating_after?,
+            // ghost match, once you've submitted: the instant, unrated comparison
+            ghost?: { username, rating, time_ms, result: 'win'|'loss'|'draw' } }
 }
 ```
+The ghost's solve itself (for the replay) is readable through RLS
+(`solves_read_ghost`) by the match's `player_a` once they've finished.
+`my_matches` also returns `ghost_solve_id`, `ghost_rating`, `resolved_vs_ghost`.
 
 ### `GET /api/solo/scramble`
 Signed in only. Returns `{ scramble, token }`: a random-state scramble from

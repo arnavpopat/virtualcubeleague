@@ -35,7 +35,14 @@ when a player's rating is next used, first apply
 
 - win 1, loss 0, draw 0.5.
 - DNF vs solve: solver wins. Both DNF: draw. |Δt| ≤ 10ms: draw.
-- Bye (unclaimed 24h): no update, **unless the creator DNF'd**: then the
+- Ghost match unclaimed for 24h (`resolve_vs_ghost()`, run by `housekeeping()`
+  before the bye rules): only the live player is updated, against the ghost
+  player's rating before their solve (`matches.ghost_rating`) and the RD after
+  it (`ghost_rd`, the closest stored value). Same scoring; a DNF is `s = 0`.
+  The ghost player's rating never changes. `matches.resolved_vs_ghost = true`,
+  and the one `rating_history` row carries the outcome (`winner` is null on a
+  loss, so read the outcome there).
+- Bye (unclaimed 24h, no ghost): no update, **unless the creator DNF'd**: then the
   creator alone is updated with `s = 0` against a virtual opponent at their
   own rating with RD 350 (done in `housekeeping()`).
 

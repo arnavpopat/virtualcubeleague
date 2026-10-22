@@ -21,43 +21,61 @@ export interface MatchRow {
   opponent: { id: string; username: string | null } | null;
   /** Rating change for me, once resolved. */
   delta: { before: number; after: number } | null;
+  /** My rated outcome (rating_history). A loss to a ghost has no winner, so use this, not winner. */
+  outcome: "win" | "loss" | "draw" | null;
+  ghost_solve_id: string | null;
+  ghost_rating: number | null;
+  resolved_vs_ghost: boolean;
+  /** Whose ghost this match compares me against: readable once I've finished my solve (RLS). */
+  ghost: { user_id: string; username: string } | null;
 }
+
+type Base = Omit<MatchRow, "opponent" | "delta" | "outcome" | "ghost">;
+const COLUMNS =
+  "id, status, player_a, player_b, winner, created_at, resolved_at, my_participant_id, my_started_at, my_finished_at, " +
+  "ghost_solve_id, ghost_rating, resolved_vs_ghost";
 
 export async function loadMyMatches(supabase: Server, userId: string, limit = 30): Promise<MatchRow[]> {
   const { data: rows } = await supabase
     .from("my_matches")
-    .select("id, status, player_a, player_b, winner, created_at, resolved_at, my_participant_id, my_started_at, my_finished_at")
+    .select(COLUMNS)
     .order("created_at", { ascending: false })
     .limit(limit);
   if (!rows?.length) return [];
-  return attach(supabase, userId, rows as Omit<MatchRow, "opponent" | "delta">[]);
+  return attach(supabase, userId, rows as unknown as Base[]);
 }
 
 export async function loadMatch(supabase: Server, userId: string, id: string): Promise<MatchRow | null> {
   const { data } = await supabase
     .from("my_matches")
-    .select("id, status, player_a, player_b, winner, created_at, resolved_at, my_participant_id, my_started_at, my_finished_at")
+    .select(COLUMNS)
     .eq("id", id)
     .maybeSingle();
   if (!data) return null;
-  return (await attach(supabase, userId, [data as Omit<MatchRow, "opponent" | "delta">]))[0];
+  return (await attach(supabase, userId, [data as unknown as Base]))[0];
 }
 
-async function attach(supabase: Server, userId: string, rows: Omit<MatchRow, "opponent" | "delta">[]): Promise<MatchRow[]> {
-  const oppIds = [...new Set(rows.map((r) => (r.player_a === userId ? r.player_b : r.player_a)).filter(Boolean))] as string[];
-  const [{ data: profiles }, { data: history }] = await Promise.all([
-    oppIds.length ? supabase.from("profiles").select("id, username").in("id", oppIds) : Promise.resolve({ data: [] }),
-    supabase.from("rating_history").select("match_id, rating_before, rating_after").eq("user_id", userId).in("match_id", rows.map((r) => r.id)),
+async function attach(supabase: Server, userId: string, rows: Base[]): Promise<MatchRow[]> {
+  const ghostIds = rows.map((r) => r.ghost_solve_id).filter(Boolean) as string[];
+  const [{ data: ghosts }, { data: history }] = await Promise.all([
+    // RLS returns a ghost solve only once I've finished my own solve in that match.
+    ghostIds.length ? supabase.from("solves").select("id, user_id").in("id", ghostIds) : Promise.resolve({ data: [] }),
+    supabase.from("rating_history").select("match_id, outcome, rating_before, rating_after").eq("user_id", userId).in("match_id", rows.map((r) => r.id)),
   ]);
+  const oppIds = rows.map((r) => (r.player_a === userId ? r.player_b : r.player_a));
+  const ids = [...new Set([...oppIds, ...(ghosts ?? []).map((g) => g.user_id)].filter(Boolean))] as string[];
+  const { data: profiles } = ids.length ? await supabase.from("profiles").select("id, username").in("id", ids) : { data: [] };
+  const nameOf = (id: string) => (id === DELETED_PLAYER ? "deleted player" : (profiles?.find((p) => p.id === id)?.username ?? null));
   return rows.map((r) => {
     const oppId = r.player_a === userId ? r.player_b : r.player_a;
     const h = history?.find((x) => x.match_id === r.id);
+    const g = r.player_a === userId ? ghosts?.find((x) => x.id === r.ghost_solve_id) : undefined;
     return {
       ...r,
-      opponent: oppId
-        ? { id: oppId, username: oppId === DELETED_PLAYER ? "deleted player" : (profiles?.find((p) => p.id === oppId)?.username ?? null) }
-        : null,
+      opponent: oppId ? { id: oppId, username: nameOf(oppId) } : null,
       delta: h ? { before: h.rating_before, after: h.rating_after } : null,
+      outcome: (h?.outcome as MatchRow["outcome"]) ?? null,
+      ghost: g ? { user_id: g.user_id, username: nameOf(g.user_id) ?? "a player" } : null,
     };
   });
 }
