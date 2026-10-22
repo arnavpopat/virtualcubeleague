@@ -11,14 +11,15 @@ Browser (Next.js client)
           ▼
 Vercel (Next.js App Router)
   ├─ Route handlers / Server Actions   thin: validate, call RPC
-  └─ src/engine (same code)            replay verification
-          │
-          ▼
-Supabase
+  ├─ src/engine (same code)            replay verification
+  └─ /api/admin/scrambles/refill       cubing.js random-state scrambles (Node)
+          │                                   ▲
+          ▼                                   │ pg_cron + pg_net, every 5 min
+Supabase                                      │
   ├─ Postgres + RLS       all state; SQL functions for atomic ops & ratings
-  ├─ Auth                 magic link, Google, anonymous
-  ├─ Realtime             Broadcast + Presence for live rooms
-  └─ Edge Function        `scramble` (cubing.js random-state)
+  ├─ Auth                 email + password, Google, anonymous
+  ├─ Realtime             Broadcast + Presence for live rooms (private channels)
+  └─ pg_cron              housekeeping (every minute), scramble refill
 ```
 
 Design goals, in priority order: fairness (server verifies everything),

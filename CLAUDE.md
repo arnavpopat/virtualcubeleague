@@ -113,7 +113,7 @@ src/
 supabase/
   schema.sql        full schema; keep this the single source of truth
   seed.sql
-  functions/        Supabase Edge Functions (scramble generation)
+  migrations/       timestamped migrations (applied with `supabase db push`)
 docs/
 tests/
   engine/           vitest, exhaustive engine tests

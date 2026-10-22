@@ -181,10 +181,13 @@ tampering (negative, non-monotonic) fails; solver-length solutions flag.
 ## 6. Scrambles
 
 - Generated server-side only, random-state, via `cubing` package
-  (`import { randomScrambleForEvent } from "cubing/scramble"`) in the Supabase
-  Edge Function `supabase/functions/scramble` (Deno). It fills the
-  `scrambles` table in batches of 100 when the unused count drops below 500,
-  triggered by a `pg_cron` job hitting the function via `pg_net`.
+  (`import { randomScrambleForEvent } from "cubing/scramble"`) in Node, in
+  `src/lib/scramble/generate.ts`. `POST /api/admin/scrambles/refill` tops up
+  the `scrambles` table while fewer than 500 are unused; the `vcl-scramble-refill`
+  `pg_cron` job calls it every 5 minutes via `pg_net` (docs/API.md,
+  docs/ARCHITECTURE.md § 3.1). Manual top-up: `pnpm scrambles:refill`. (The
+  original plan, a Supabase Edge Function, was dropped: cubing.js starts a
+  worker, which is unverified on the Edge runtime.)
 - Format: WCA notation string, e.g. `R U' F2 L D2 B' ...` (~20 moves).
 - `scramble.ts` only *applies* a scramble string; it never generates one.
 - Check cubing.js's license before shipping and keep it server-side; the

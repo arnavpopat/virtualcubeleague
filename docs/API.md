@@ -182,6 +182,6 @@ goes through RPC + Presence.
 Random-state 3x3 scrambles come from `cubing/scramble`, server-side only
 (`src/lib/scramble/generate.ts`; `serverExternalPackages` in next.config).
 The original plan was a Supabase Edge Function; it was replaced by the tested
-Next.js refill route above, triggered by `pg_cron` + `pg_net` in production
-(see `docs/TODO.md`). cubing.js starts a worker, which is unverified on the
+Next.js refill route above, triggered by the `vcl-scramble-refill` `pg_cron` job
+(`pg_net`, every 5 minutes). cubing.js starts a worker, which is unverified on the
 Edge runtime.
