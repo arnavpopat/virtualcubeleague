@@ -24,36 +24,36 @@ export function RankCard({ s }: { s: RankStats }) {
   const winRate = s.matches ? `${((s.wins / s.matches) * 100).toFixed(1)}%` : "–";
 
   return (
-    <section className={`${card} mx-auto flex w-full max-w-md flex-col gap-3 p-4`} style={color} data-testid="rank-card">
+    <section className={`${card} mx-auto flex w-full max-w-lg flex-col gap-4 p-5`} style={color} data-testid="rank-card">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <div className="text-3xl font-bold tabular-nums tracking-tight" data-testid="rank-rating">
+          <div className="text-4xl font-bold tabular-nums tracking-tight" data-testid="rank-rating">
             {Math.round(s.rating).toLocaleString("en-US")}
           </div>
           <div className="flex items-baseline gap-2 whitespace-nowrap">
-            <span className="text-sm font-semibold text-[var(--tier-l)] dark:text-[var(--tier-d)]" data-testid="rank-tier">{tier.name}</span>
-            <span className="font-mono text-[11px] text-muted">±{s.rd}{s.provisional && " · provisional"}</span>
+            <span className="text-base font-semibold text-[var(--tier-l)] dark:text-[var(--tier-d)]" data-testid="rank-tier">{tier.name}</span>
+            <span className="font-mono text-xs text-muted">±{s.rd}{s.provisional && " · provisional"}</span>
           </div>
         </div>
         <Link
           href="/leaderboard"
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-line-strong bg-surface-2 px-2.5 py-1 text-sm font-semibold tabular-nums transition-[background-color,transform] duration-150 hover:bg-line active:scale-[0.97]"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-line-strong bg-surface-2 px-3 py-1.5 text-base font-semibold tabular-nums transition-[background-color,transform] duration-150 hover:bg-line active:scale-[0.97]"
           aria-label={s.rank ? `Leaderboard place ${s.rank}` : "Leaderboard"}
           data-testid="rank-place"
         >
-          <Trophy size={15} className="text-amber-600 dark:text-amber-400" />
+          <Trophy size={17} className="text-amber-600 dark:text-amber-400" />
           {s.rank ? `#${s.rank.toLocaleString("en-US")}` : <span className="text-xs text-muted">Leaderboard</span>}
-          <ChevronRight size={14} className="text-muted" />
+          <ChevronRight size={15} className="text-muted" />
         </Link>
       </div>
 
-      <div className="flex flex-col gap-1">
-        <div className="flex justify-between gap-4 text-xs">
+      <div className="flex flex-col gap-1.5">
+        <div className="flex justify-between gap-4 text-sm">
           <span className="text-muted">{next ? `Progress to ${next.name}` : "Top tier"}</span>
           <span className="font-semibold tabular-nums" data-testid="rank-to-next">{next ? `${toNext} pts to go` : "Max"}</span>
         </div>
         <div
-          className="h-1.5 overflow-hidden rounded-full bg-surface-2 ring-1 ring-line ring-inset"
+          className="h-2 overflow-hidden rounded-full bg-surface-2 ring-1 ring-line ring-inset"
           role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}
           aria-label={next ? `Progress to ${next.name}` : "Top tier"}
         >
@@ -61,7 +61,7 @@ export function RankCard({ s }: { s: RankStats }) {
         </div>
       </div>
 
-      <dl className="grid grid-cols-4 gap-1 border-t border-line pt-3 text-center" data-testid="rank-stats">
+      <dl className="grid grid-cols-4 gap-2 border-t border-line pt-4 text-center" data-testid="rank-stats">
         <Stat id="matches" label="Matches" value={String(s.matches)} />
         <Stat id="win-rate" label="Win rate" value={winRate} />
         <Stat id="streak" label="Streak" value={String(s.streak)} />
@@ -74,8 +74,8 @@ export function RankCard({ s }: { s: RankStats }) {
 function Stat({ id, label, value }: { id: string; label: string; value: string }) {
   return (
     <div className="flex flex-col-reverse">
-      <dt className="text-[11px] text-muted">{label}</dt>
-      <dd className="text-base font-bold tabular-nums" data-testid={`stat-${id}`}>{value}</dd>
+      <dt className="text-xs text-muted">{label}</dt>
+      <dd className="text-xl font-bold tabular-nums" data-testid={`stat-${id}`}>{value}</dd>
     </div>
   );
 }
