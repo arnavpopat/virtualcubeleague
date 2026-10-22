@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { btn, input } from "@/components/ui";
 
 /** Danger zone: type your username (or email) to confirm, then delete everything. */
 export function DeleteAccount({ confirmWith }: { confirmWith: string }) {
@@ -28,13 +29,13 @@ export function DeleteAccount({ confirmWith }: { confirmWith: string }) {
 
   if (!open) {
     return (
-      <button className="self-start text-sm text-red-500 underline" onClick={() => setOpen(true)} data-testid="delete-open">
+      <button className={btn("ghost", "sm", "self-start text-danger hover:text-danger")} onClick={() => setOpen(true)} data-testid="delete-open">
         Delete account…
       </button>
     );
   }
   return (
-    <div className="flex max-w-sm flex-col gap-3 rounded border border-red-500/40 p-4" data-testid="delete-account">
+    <div className="flex max-w-sm flex-col gap-3 rounded-2xl border border-danger/40 bg-surface p-5" data-testid="delete-account">
       <p className="text-sm">
         This permanently deletes your account, settings, solo history and rating. Finished ranked matches stay in your
         opponents&apos; histories as &quot;deleted player&quot;. This can&apos;t be undone.
@@ -43,19 +44,19 @@ export function DeleteAccount({ confirmWith }: { confirmWith: string }) {
         Type <span className="font-mono font-semibold">{confirmWith}</span> to confirm
         <input
           value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Confirm account deletion"
-          className="rounded border border-neutral-500/40 bg-transparent px-3 py-2 font-mono"
+          className={`${input} font-mono`}
         />
       </label>
       <div className="flex gap-3">
         <button
           onClick={remove} disabled={!matches || busy} data-testid="delete-confirm"
-          className="rounded bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
+          className={btn("danger", "md")}
         >
           {busy ? "Deleting…" : "Delete my account"}
         </button>
-        <button className="text-sm underline" onClick={() => { setOpen(false); setTyped(""); }}>Cancel</button>
+        <button className={btn("ghost", "md")} onClick={() => { setOpen(false); setTyped(""); }}>Cancel</button>
       </div>
-      {error && <p className="text-sm text-red-500">{error}</p>}
+      {error && <p className="text-sm text-danger">{error}</p>}
     </div>
   );
 }

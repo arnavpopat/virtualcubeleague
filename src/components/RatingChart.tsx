@@ -26,7 +26,16 @@ function ticks(min: number, max: number): number[] {
   return out;
 }
 
-export function RatingChart({ points }: { points: RatingPoint[] }) {
+interface Props {
+  points: RatingPoint[];
+  /** Accessible name; shown as the caption unless hideTitle (a parent heading already names it). */
+  title?: string;
+  hideTitle?: boolean;
+  /** Shown instead of the chart when there are fewer than two points. */
+  empty?: string;
+}
+
+export function RatingChart({ points, title = "Rating", hideTitle = false, empty = "The rating graph appears after your first ranked match." }: Props) {
   const [hover, setHover] = useState<number | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const titleId = useId();
@@ -43,7 +52,7 @@ export function RatingChart({ points }: { points: RatingPoint[] }) {
   }, [points]);
 
   if (points.length < 2) {
-    return <p className="text-sm text-neutral-500">The rating graph appears after your first ranked match.</p>;
+    return <p className="py-8 text-center text-sm text-muted" data-testid="rating-chart-empty">{empty}</p>;
   }
 
   const last = points.length - 1;
@@ -57,7 +66,7 @@ export function RatingChart({ points }: { points: RatingPoint[] }) {
 
   return (
     <figure className="flex flex-col gap-2" data-testid="rating-chart">
-      <figcaption id={titleId} className="text-lg font-semibold">Rating</figcaption>
+      <figcaption id={titleId} className={hideTitle ? "sr-only" : "text-lg font-semibold"}>{title}</figcaption>
       <div className="relative">
         <svg
           ref={svgRef}
@@ -102,26 +111,26 @@ export function RatingChart({ points }: { points: RatingPoint[] }) {
         </svg>
         {h !== null && (
           <div
-            className="pointer-events-none absolute top-0 rounded border border-neutral-500/30 bg-[var(--background)] px-3 py-2 text-xs shadow"
+            className="pointer-events-none absolute top-0 rounded border border-line bg-surface px-3 py-2 text-xs shadow"
             style={{ left: `${(geo.x(h) / W) * 100}%`, transform: h > last / 2 ? "translateX(calc(-100% - 8px))" : "translateX(8px)" }}
             data-testid="rating-tooltip"
           >
             <div className="font-mono text-sm font-semibold tabular-nums">{Math.round(points[h].rating)}</div>
-            <div className="text-neutral-500">
+            <div className="text-muted">
               {h === 0 ? "start" : `match ${h} · ${points[h].outcome ?? ""}`} · {new Date(points[h].at).toLocaleDateString()}
             </div>
           </div>
         )}
       </div>
       <details className="text-sm">
-        <summary className="cursor-pointer text-neutral-500">Show as table</summary>
+        <summary className="cursor-pointer text-muted">Show as table</summary>
         <table className="mt-2 w-full max-w-sm tabular-nums">
           <thead>
-            <tr className="text-left text-neutral-500"><th className="font-normal">Match</th><th className="font-normal">Result</th><th className="text-right font-normal">Rating</th></tr>
+            <tr className="text-left text-muted"><th className="font-normal">Match</th><th className="font-normal">Result</th><th className="text-right font-normal">Rating</th></tr>
           </thead>
           <tbody>
             {points.map((p, i) => (
-              <tr key={i} className="border-t border-neutral-500/20">
+              <tr key={i} className="border-t border-line">
                 <td>{i === 0 ? "start" : i}</td>
                 <td>{p.outcome ?? "–"}</td>
                 <td className="text-right font-mono">{Math.round(p.rating)}</td>

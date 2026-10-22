@@ -29,28 +29,28 @@ export function RoomPlayers({ players, me, host, online, racing, finished, wins,
         return (
           <li
             key={p.user_id}
-            className="flex items-center justify-between rounded border border-neutral-500/20 px-3 py-2"
+            className="flex items-center justify-between rounded-xl border border-line bg-surface px-3 py-2.5 shadow-sm"
             data-testid={p.user_id === me ? "player-me" : "player-opponent"}
             data-status={status}
           >
             <span className="flex items-center gap-2">
               <span
-                className={`inline-block h-2 w-2 rounded-full ${isOnline ? "bg-green-500" : "bg-neutral-500/40"}`}
+                className={`inline-block h-2 w-2 rounded-full ${isOnline ? "bg-success" : "bg-line-strong"}`}
                 aria-label={isOnline ? "online" : "offline"}
               />
               <span className="font-mono">{p.name}</span>
-              {p.user_id === me && <span className="text-xs text-neutral-500">(you)</span>}
-              {p.user_id === host && <span className="text-xs text-neutral-500">host</span>}
+              {p.user_id === me && <span className="text-xs text-muted">(you)</span>}
+              {p.user_id === host && <span className="text-xs text-muted">host</span>}
             </span>
             <span className="flex items-center gap-3 text-sm">
               {showWins && <span className="font-mono">{wins[p.user_id] ?? 0}</span>}
-              <span className="text-neutral-500">{status}</span>
+              <span className="text-muted">{status}</span>
             </span>
           </li>
         );
       })}
       {players.length < 2 && (
-        <li className="rounded border border-dashed border-neutral-500/30 px-3 py-2 text-sm text-neutral-500">
+        <li className="rounded-xl border border-dashed border-line px-3 py-2.5 text-sm text-muted">
           Waiting for an opponent to open the link…
         </li>
       )}

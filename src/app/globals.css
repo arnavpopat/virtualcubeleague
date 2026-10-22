@@ -1,34 +1,116 @@
 @import "tailwindcss";
 
+/* Theme comes from data-theme on <html> (src/lib/theme.ts), not the OS setting. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/*
+ * Design tokens. Warm neutrals with one terracotta accent; Geist sans + mono (loaded in
+ * layout.tsx). Components use the Tailwind names below
+ * (bg-bg, bg-surface, text-fg, text-muted, border-line, text-accent, …).
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg: #faf9f5;
+  --surface: #ffffff;
+  --surface-2: #f2f0e8;
+  --fg: #1f1e1c;
+  --muted: #6b6860;
+  --line: #e6e3d9;
+  --line-strong: #d1ccbf;
+  --accent: #b5532f;
+  --accent-hover: #9d4626;
+  --accent-fg: #ffffff;
+  /* Second action color (Challenge a friend): blue, so it never reads as the ranked accent. */
+  --friend: #2563b8;
+  --friend-hover: #1d4f96;
+  --friend-fg: #ffffff;
+  --danger: #c43c2f;
+  --success: #2e7d4a;
   /* Charts (validated with the dataviz palette validator against these surfaces). */
   --series-1: #2a78d6;
-  --chart-grid: #e7e7e4;
-  --text-secondary: #52514e;
+  --chart-grid: #e6e3d9;
+  --text-secondary: #6b6860;
+  /* Back-compat aliases used by a few components. */
+  --background: var(--bg);
+  --foreground: var(--fg);
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #262624;
+  --surface: #2f2e2b;
+  --surface-2: #383733;
+  --fg: #f1efe7;
+  --muted: #a7a399;
+  --line: #3c3b37;
+  --line-strong: #52504a;
+  --accent: #dc7a58;
+  --accent-hover: #e78f70;
+  --accent-fg: #1f1e1c;
+  --friend: #6aa8ec;
+  --friend-hover: #85b9f0;
+  --friend-fg: #1f1e1c;
+  --danger: #ec6b5e;
+  --success: #5fbf80;
+  --series-1: #3987e5;
+  --chart-grid: #3c3b37;
+  --text-secondary: #a7a399;
+  color-scheme: dark;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-fg: var(--accent-fg);
+  --color-friend: var(--friend);
+  --color-friend-hover: var(--friend-hover);
+  --color-friend-fg: var(--friend-fg);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --color-background: var(--bg);
+  --color-foreground: var(--fg);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    /* Soft charcoal rather than near-black (#0a0a0a felt too dark). */
-    --background: #1f2228;
-    --foreground: #e6e7ea;
-    --series-1: #3987e5;
-    --chart-grid: #33373e;
-    --text-secondary: #b6b8bd;
+/* Text links: quiet underline that firms up on hover; dims while pressed. */
+@utility link {
+  text-decoration-line: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+  text-decoration-color: var(--line-strong);
+  transition: text-decoration-color 150ms, opacity 150ms;
+  &:hover {
+    text-decoration-color: currentColor;
+  }
+  &:active {
+    opacity: 0.7;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+@layer base {
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-geist-sans), system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2 {
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--accent) 25%, transparent);
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
 }

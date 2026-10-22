@@ -8,8 +8,8 @@ import { MIN_PASSWORD, passwordProblem } from "@/lib/password";
 import { createClient } from "@/lib/supabase/client";
 import { USERNAME_HINT, USERNAME_RE } from "@/lib/username";
 import { useHydrated } from "@/lib/useHydrated";
+import { btn, input, notice } from "@/components/ui";
 
-const input = "rounded border border-neutral-500/40 bg-transparent px-3 py-2";
 
 /**
  * Username, email ×2, password ×2. The username rides along in the sign-up's user
@@ -111,13 +111,13 @@ export function RegisterForm({ next, confirmEmail, upgradeGuest = false }: { nex
 
   if (sentTo) {
     return (
-      <div className="flex flex-col gap-3 rounded border border-neutral-500/30 px-4 py-3 text-sm" data-testid="register-sent">
+      <div className={`${notice("success")} flex flex-col gap-3`} data-testid="register-sent">
         <p>
           Almost done. We sent a confirmation link to <strong>{sentTo}</strong>. Open it on any device and you&apos;re in.
           {upgradeGuest && " Until then you're still playing as a guest."}
         </p>
         <button
-          className="self-start underline"
+          className={btn("secondary", "sm", "self-start")}
           onClick={() => createClient().auth.resend({
             type: upgradeGuest ? "email_change" : "signup", email: sentTo,
             options: { emailRedirectTo: confirmEmailRedirect() },
@@ -136,7 +136,7 @@ export function RegisterForm({ next, confirmEmail, upgradeGuest = false }: { nex
           autoComplete="username" placeholder="Username" aria-label="Username" maxLength={20}
           value={username} onChange={(e) => setUsername(e.target.value)} className={`${input} font-mono`}
         />
-        <p className={`text-xs ${username && usernameProblem ? "text-red-500" : "text-neutral-500"}`} data-testid="username-status">
+        <p className={`text-xs ${username && usernameProblem ? "text-danger" : "text-muted"}`} data-testid="username-status">
           {username === "" ? `${USERNAME_HINT}. Public, shows on leaderboards.`
             : usernameProblem ?? (available ? "Available" : "Checking…")}
         </p>
@@ -145,24 +145,24 @@ export function RegisterForm({ next, confirmEmail, upgradeGuest = false }: { nex
         value={email} onChange={(e) => setEmail(e.target.value)} className={input} />
       <input type="email" autoComplete="email" placeholder="Confirm email" aria-label="Confirm email"
         value={email2} onChange={(e) => setEmail2(e.target.value)} className={input} />
-      {emailProblem && <p className="text-xs text-red-500">{emailProblem}</p>}
+      {emailProblem && <p className="text-xs text-danger">{emailProblem}</p>}
       <input type="password" autoComplete="new-password" placeholder={`Password (${MIN_PASSWORD}+ characters)`} aria-label="Password"
         value={password} onChange={(e) => setPassword(e.target.value)} className={input} />
       <input type="password" autoComplete="new-password" placeholder="Confirm password" aria-label="Confirm password"
         value={password2} onChange={(e) => setPassword2(e.target.value)} className={input} />
-      {pwProblem && (touched || password2) && <p className="text-xs text-red-500">{pwProblem}</p>}
+      {pwProblem && (touched || password2) && <p className="text-xs text-danger">{pwProblem}</p>}
       <button
         type="submit" disabled={busy || !hydrated} data-testid="register"
-        className="rounded bg-neutral-900 px-4 py-2 text-white disabled:opacity-60 dark:bg-white dark:text-black"
+        className={btn("accent", "lg")}
       >
         {busy ? "Creating account…" : "Create account"}
       </button>
-      {slow && <p className="text-sm text-neutral-500" data-testid="register-slow">Still working: sending your confirmation email…</p>}
-      {error && <p className="text-sm text-red-500" data-testid="register-error">{error}</p>}
-      <p className="text-xs text-neutral-500">
+      {slow && <p className="text-sm text-muted" data-testid="register-slow">Still working: sending your confirmation email…</p>}
+      {error && <p className="text-sm text-danger" data-testid="register-error">{error}</p>}
+      <p className="text-xs text-muted">
         {confirmEmail && "We'll email you a link to confirm the address. "}
-        By creating an account you agree to the <a className="underline" href="/terms">Terms</a> and{" "}
-        <a className="underline" href="/privacy">Privacy Policy</a>.
+        By creating an account you agree to the <a className="link" href="/terms">Terms</a> and{" "}
+        <a className="link" href="/privacy">Privacy Policy</a>.
       </p>
     </form>
   );

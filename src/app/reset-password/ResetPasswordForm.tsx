@@ -4,8 +4,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { MIN_PASSWORD, passwordProblem } from "@/lib/password";
 import { createClient } from "@/lib/supabase/client";
+import { btn, input } from "@/components/ui";
 
-const input = "rounded border border-neutral-500/40 bg-transparent px-3 py-2";
 
 export function ResetPasswordForm() {
   const router = useRouter();
@@ -35,10 +35,10 @@ export function ResetPasswordForm() {
         value={password} onChange={(e) => setPassword(e.target.value)} className={input} />
       <input type="password" autoComplete="new-password" placeholder="Confirm new password" aria-label="Confirm new password"
         value={password2} onChange={(e) => setPassword2(e.target.value)} className={input} />
-      <button type="submit" disabled={busy} className="rounded bg-neutral-900 px-4 py-2 text-white disabled:opacity-60 dark:bg-white dark:text-black">
+      <button type="submit" disabled={busy} className={btn("primary", "lg")}>
         {busy ? "Saving…" : "Save password"}
       </button>
-      {error && <p className="text-sm text-red-500" data-testid="reset-error">{error}</p>}
+      {error && <p className="text-sm text-danger" data-testid="reset-error">{error}</p>}
     </form>
   );
 }

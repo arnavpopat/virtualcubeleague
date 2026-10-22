@@ -2,10 +2,13 @@
 
 // The one solve component shared by all modes (docs/ARCHITECTURE.md § 5).
 // Mounts the canvas and timer; everything per-keypress lives in SolveSession.
-import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { useKeyboardBlocked } from "@/lib/keyboardRequired";
 import { type Settings, keymapOf } from "@/lib/settings";
 import { SolveSession, type SolvePhase, type SolveResult } from "@/lib/solve/session";
 import { DevOverlay } from "./DevOverlay";
+import { KeyHelp } from "./KeyHelp";
+import { KeyboardRequired } from "./KeyboardRequired";
 
 export interface SolveSurfaceHandle {
   /** Reveal a scramble and start inspection. `revealAt` is a performance.now() time. */
@@ -19,11 +22,16 @@ interface Props {
   freePlay?: boolean;
   onPhase?: (phase: SolvePhase) => void;
   onFinish?: (result: SolveResult) => void;
-  /** Where the timer sits on wide screens (it always stacks below on narrow ones). */
-  timer?: "below" | "right";
+  /** Where the timer sits on wide screens (it always stacks below on narrow ones); "none" hides it. */
+  timer?: "below" | "right" | "none";
+  /** Cover the cube with "desktop keyboard required" on touch-only devices (default true). */
+  requireKeyboard?: boolean;
 }
 
-export function SolveSurface({ ref, settings, freePlay = false, onPhase, onFinish, timer = "below" }: Props) {
+export function SolveSurface({ ref, settings, freePlay = false, onPhase, onFinish, timer = "below", requireKeyboard = true }: Props) {
+  const blocked = useKeyboardBlocked();
+  const [help, setHelp] = useState(false);
+  const phaseRef = useRef<SolvePhase>("idle");
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const timerRef = useRef<HTMLDivElement>(null);
   const sessionRef = useRef<SolveSession | null>(null);
@@ -43,7 +51,10 @@ export function SolveSurface({ ref, settings, freePlay = false, onPhase, onFinis
       animationMs: s.animationMs,
       colors: s.colors,
       freePlay,
-      onPhase: (p) => callbacks.current.onPhase?.(p),
+      onPhase: (p) => {
+        phaseRef.current = p;
+        callbacks.current.onPhase?.(p);
+      },
       onFinish: (r) => callbacks.current.onFinish?.(r),
     });
     sessionRef.current = session;
@@ -63,6 +74,20 @@ export function SolveSurface({ ref, settings, freePlay = false, onPhase, onFinis
     session.setColors(settings.colors);
   }, [settings]);
 
+  // ? opens the key cheat sheet, except mid-solve (when it would cover the cube).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "?" || help) return;
+      if (phaseRef.current === "inspecting" || phaseRef.current === "solving") return;
+      const t = e.target;
+      if (t instanceof HTMLElement && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName))) return;
+      e.preventDefault();
+      setHelp(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [help]);
+
   useImperativeHandle(ref, () => ({
     start: (scramble, revealAt) => sessionRef.current?.start(scramble, revealAt),
     reset: () => sessionRef.current?.reset(),
@@ -70,12 +95,16 @@ export function SolveSurface({ ref, settings, freePlay = false, onPhase, onFinis
 
   return (
     <div className={`relative flex w-full flex-col items-center gap-4 ${timer === "right" ? "md:flex-row md:justify-center md:gap-10" : ""}`}>
-      <canvas ref={canvasRef} className="aspect-square w-full max-w-[520px] touch-none" aria-label="Cube" />
+      <div className="relative aspect-square w-full max-w-[520px]">
+        <canvas ref={canvasRef} className="h-full w-full touch-none" aria-label="Cube" />
+        {requireKeyboard && blocked && <KeyboardRequired />}
+      </div>
       <div
         ref={timerRef} aria-live="off" data-testid="timer"
-        className={`font-mono text-6xl tabular-nums ${timer === "right" ? "md:w-56 md:shrink-0" : ""}`}
+        className={`font-mono text-6xl tabular-nums ${timer === "right" ? "md:w-56 md:shrink-0" : ""} ${timer === "none" ? "hidden" : ""}`}
       />
       <DevOverlay sessionRef={sessionRef} />
+      {help && <KeyHelp keymap={keymapOf(settings)} onClose={() => setHelp(false)} />}
     </div>
   );
 }

@@ -6,9 +6,9 @@ import { goAfterSignIn } from "@/lib/afterSignIn";
 import { confirmEmailRedirect, resetPasswordRedirect } from "@/lib/emailLinks";
 import { createClient } from "@/lib/supabase/client";
 import { useHydrated } from "@/lib/useHydrated";
+import { btn, input } from "@/components/ui";
 
-const input = "rounded border border-neutral-500/40 bg-transparent px-3 py-2";
-const primary = "rounded bg-neutral-900 px-4 py-2 text-white disabled:opacity-60 dark:bg-white dark:text-black";
+const primary = btn("primary", "lg");
 
 /** Email + password sign-in, with "Forgot password?" (emailed reset link). */
 export function SignInForm({ next }: { next: string }) {
@@ -64,13 +64,13 @@ export function SignInForm({ next }: { next: string }) {
   if (mode === "forgot") {
     return (
       <form onSubmit={sendReset} className="flex flex-col gap-3" data-testid="forgot-form">
-        <p className="text-sm text-neutral-500">Enter your email and we&apos;ll send a reset link.</p>
+        <p className="text-sm text-muted">Enter your email and we&apos;ll send a reset link.</p>
         <input type="email" required autoComplete="email" placeholder="Email" aria-label="Email"
           value={email} onChange={(e) => setEmail(e.target.value)} className={input} />
         <button type="submit" disabled={busy || !hydrated} className={primary}>{busy ? "Sending…" : "Send reset link"}</button>
-        {notice && <p className="text-sm text-neutral-500" data-testid="notice">{notice}</p>}
-        {error && <p className="text-sm text-red-500">{error}</p>}
-        <button type="button" className="self-start text-sm underline" onClick={() => { setMode("signin"); setNotice(null); }}>
+        {notice && <p className="text-sm text-muted" data-testid="notice">{notice}</p>}
+        {error && <p className="text-sm text-danger">{error}</p>}
+        <button type="button" className={btn("ghost", "sm", "self-start")} onClick={() => { setMode("signin"); setNotice(null); }}>
           Back to sign in
         </button>
       </form>
@@ -86,10 +86,10 @@ export function SignInForm({ next }: { next: string }) {
       <button type="submit" disabled={busy || !hydrated} className={primary} data-testid="signin">
         {busy ? "Signing in…" : "Sign in"}
       </button>
-      {error && <p className="text-sm text-red-500" data-testid="signin-error">{error}</p>}
-      {unconfirmed && <button type="button" className="self-start text-sm underline" onClick={resend}>Resend confirmation email</button>}
-      {notice && <p className="text-sm text-neutral-500">{notice}</p>}
-      <button type="button" className="self-start text-sm text-neutral-500 underline" onClick={() => { setMode("forgot"); setError(null); }}>
+      {error && <p className="text-sm text-danger" data-testid="signin-error">{error}</p>}
+      {unconfirmed && <button type="button" className={btn("secondary", "sm", "self-start")} onClick={resend}>Resend confirmation email</button>}
+      {notice && <p className="text-sm text-muted">{notice}</p>}
+      <button type="button" className={btn("ghost", "sm", "self-start")} onClick={() => { setMode("forgot"); setError(null); }}>
         Forgot password?
       </button>
     </form>

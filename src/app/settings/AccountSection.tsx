@@ -28,14 +28,14 @@ export function AccountSection() {
 
   return (
     <section className="flex flex-col gap-3" data-testid="account" data-has-password={hasPassword}>
-      <h2 className="text-lg font-semibold">Account</h2>
+      <h2 className="text-lg">Account</h2>
       <p className="text-sm">
-        <span className="text-neutral-500">Email</span> <span className="font-mono">{user.email}</span>
-        {google && <span className="ml-2 rounded border border-neutral-500/30 px-1.5 py-0.5 text-xs">Google</span>}
+        <span className="text-muted">Email</span> <span className="font-mono">{user.email}</span>
+        {google && <span className="ml-2 rounded border border-line px-1.5 py-0.5 text-xs">Google</span>}
       </p>
       <h3 className="font-medium" data-testid="password-heading">{hasPassword ? "Change password" : "Set a password"}</h3>
       {!hasPassword && (
-        <p className="text-sm text-neutral-500">
+        <p className="text-sm text-muted">
           {google ? "You sign in with Google. " : ""}Set a password to also sign in with {user.email} and a password.
         </p>
       )}
@@ -47,7 +47,7 @@ export function AccountSection() {
         }}
       />
       {saved && (
-        <p className="text-sm text-green-600" data-testid="password-saved">
+        <p className="text-sm text-success" data-testid="password-saved">
           Password saved. You can sign in with {user.email} and this password{google ? ", or with Google" : ""}.
         </p>
       )}

@@ -12,7 +12,7 @@ export default async function ResetPasswordPage() {
   if (!user || user.is_anonymous) redirect("/login?error=link");
   return (
     <div className="mx-auto flex max-w-sm flex-col gap-6 px-4 py-20">
-      <h1 className="text-2xl font-semibold">Choose a new password</h1>
+      <h1 className="text-2xl">Choose a new password</h1>
       <ResetPasswordForm />
     </div>
   );

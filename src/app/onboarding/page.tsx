@@ -16,7 +16,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
 
   return (
     <div className="mx-auto flex max-w-sm flex-col gap-6 px-4 py-20">
-      <h1 className="text-2xl font-semibold">Choose a username</h1>
+      <h1 className="text-2xl">Choose a username</h1>
       <UsernameForm next={next} />
     </div>
   );

@@ -100,11 +100,18 @@ Ask before deviating from the stack or spec.
 - **Done when:** a link sent to a friend produces a complete live race.
 
 ## Phase 7 — Anti-cheat admin + polish
-- `/admin`: flagged solves with replay, admin gate on `profiles.is_admin`.
-- Landing page with a live demo cube.
-- Keyboard shortcut cheat sheet overlay (`?`).
-- Mobile: show a "desktop keyboard required" screen on solve routes.
-- OpenGraph images for match results (share link after a win).
+- `/admin`: flagged solves with replay, admin gate on `profiles.is_admin`
+  (404 for everyone else). Defaults to suspicious flags; `?all=1` adds
+  TIMEOUT / FORFEIT / LATE bookkeeping flags. Flag meanings: `src/lib/flags.ts`.
+- Landing page with a live demo cube (free play, lazy-loaded three.js).
+- Keyboard shortcut cheat sheet overlay (`?`). The solver ignores `?` (Shift+/
+  would otherwise turn d′); it opens only outside inspection/solving.
+- Mobile: "desktop keyboard required" over solve surfaces on touch-only
+  devices, and Start / Ready disabled; "I have a keyboard" or any keypress
+  unblocks (shared store, remembered per browser).
+- Share links for ranked results: `/share/[match]/[username]` + OpenGraph
+  image. Shows only the sharer (username, time, result, rating change); the
+  opponent appears as a rating. Default site OG image too.
 
 ## Phase 8 — Launch
 - Vercel project, env vars, Supabase prod project, run migrations.

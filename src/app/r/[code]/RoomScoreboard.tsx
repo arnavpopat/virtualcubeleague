@@ -11,15 +11,15 @@ export function RoomScoreboard({ players, rounds, score }: { players: RoomPlayer
   return (
     <table className="w-full text-sm tabular-nums" data-testid="scoreboard">
       <thead>
-        <tr className="text-left text-neutral-500">
+        <tr className="text-left text-muted">
           <th className="font-normal">Round</th>
           {players.map((p) => <th key={p.user_id} className="text-right font-mono font-normal">{p.name}</th>)}
         </tr>
       </thead>
       <tbody>
         {rounds.map((r) => (
-          <tr key={r.round_no} className="border-t border-neutral-500/20">
-            <td className="py-1 text-neutral-500">{r.round_no}</td>
+          <tr key={r.round_no} className="border-t border-line">
+            <td className="py-1 text-muted">{r.round_no}</td>
             {players.map((p) => {
               const res = r.results.find((x) => x.user_id === p.user_id);
               return (
@@ -31,8 +31,8 @@ export function RoomScoreboard({ players, rounds, score }: { players: RoomPlayer
           </tr>
         ))}
         {score.averages && (
-          <tr className="border-t border-neutral-500/40">
-            <td className="py-1 text-neutral-500">Ao5</td>
+          <tr className="border-t border-line-strong">
+            <td className="py-1 text-muted">Ao5</td>
             {players.map((p) => {
               const a = score.averages![p.user_id];
               return <td key={p.user_id} className="text-right font-mono">{a === null ? "–" : a === "DNF" ? "DNF" : formatTime(a)}</td>;

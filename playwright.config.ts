@@ -7,6 +7,9 @@ loadEnvConfig(process.cwd());
 export default defineConfig({
   testDir: "tests/e2e",
   fullyParallel: true,
+  // One worker: every test drives several browsers against one `next dev`; two workers on a
+  // busy machine produced timing flakes in unrelated tests. Slower (~5 min), but trustworthy.
+  workers: 1,
   retries: process.env.CI ? 2 : 0,
   // e2e runs against `next dev`, which compiles each route on first hit; under two
   // workers that can exceed the 5s default (seen: server actions, room join).

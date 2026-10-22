@@ -3,6 +3,7 @@
 // Shows a KeyboardEvent.code as the key's label on the user's own layout
 // (navigator.keyboard.getLayoutMap where supported, else the QWERTY character).
 import { useEffect, useState } from "react";
+import { kbd } from "@/components/ui";
 
 const QWERTY: Record<string, string> = {
   Semicolon: ";", Comma: ",", Period: ".", Slash: "/", Quote: "'", BracketLeft: "[",
@@ -40,5 +41,5 @@ export function KeyLabel({ code }: { code: string }) {
       alive = false;
     };
   }, [code]);
-  return <kbd className="rounded border border-neutral-500/40 px-1.5 font-mono">{label}</kbd>;
+  return <kbd className={kbd}>{label}</kbd>;
 }

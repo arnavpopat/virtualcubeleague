@@ -7,6 +7,10 @@ const nextConfig: NextConfig = {
   // cubing.js (scramble generation) runs server-side only and spins up its own
   // worker; load it from node_modules instead of bundling it.
   serverExternalPackages: ["cubing"],
+  // The per-match link-preview image reads the logo from public/ at request time.
+  outputFileTracingIncludes: {
+    "/share/[match]/[username]/opengraph-image": ["./public/logo-mark.png"],
+  },
 };
 
 export default nextConfig;

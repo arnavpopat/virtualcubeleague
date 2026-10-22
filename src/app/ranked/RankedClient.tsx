@@ -3,20 +3,26 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { CreateRoom } from "@/components/CreateRoom";
+import { ChallengeFriend } from "@/components/ChallengeFriend";
 import { RatingDelta } from "@/components/RatingDelta";
-import { effectiveRd, isProvisional } from "@/lib/rating";
 import type { MatchRow } from "@/lib/ranked/data";
 import { enqueueRanked } from "@/lib/ranked/enqueue";
 import { useHydrated } from "@/lib/useHydrated";
+import { Crown } from "@/components/icons";
+import { btn } from "@/components/ui";
+import type { HistoryRow } from "@/lib/ratingHistory";
+import { RankCard, type RankStats } from "./RankCard";
+import { RatingHistory } from "./RatingHistory";
 
 interface Props {
   userId: string;
-  profile: { username: string | null; rating: number; rd: number; rating_updated_at: string | null; wins: number; losses: number; draws: number };
+  stats: RankStats;
+  history: HistoryRow[];
+  joinedAt: string;
   matches: MatchRow[];
 }
 
-export function RankedClient({ userId, profile, matches }: Props) {
+export function RankedClient({ userId, stats, history, joinedAt, matches }: Props) {
   const router = useRouter();
   const hydrated = useHydrated();
   const [busy, setBusy] = useState(false);
@@ -46,38 +52,42 @@ export function RankedClient({ userId, profile, matches }: Props) {
     router.push(`/ranked/m/${r.id}`);
   };
 
-  const rd = Math.round(effectiveRd(profile.rd, profile.rating_updated_at));
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-10 px-4 py-10">
-      <section className="flex flex-col items-center gap-4 text-center">
-        <div className="font-mono text-sm text-neutral-500">
-          {profile.username} · {Math.round(profile.rating)} ±{rd}
-          {isProvisional(profile.rd, profile.rating_updated_at) && " · provisional"}
+      <RankCard s={stats} />
+
+      <section className="mx-auto flex w-full max-w-lg flex-col gap-3">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="flex flex-col gap-2">
+            <button
+              onClick={play} disabled={busy || !hydrated} data-testid="play-ranked"
+              className={btn("accent", "lg", "w-full")}
+            >
+              <Crown size={18} />
+              {busy ? "Finding a match…" : unfinished ? "Continue your match" : "Find match"}
+            </button>
+            {error && <p className="text-sm text-danger">{error}</p>}
+          </div>
+          <ChallengeFriend />
         </div>
-        <button
-          onClick={play} disabled={busy || !hydrated} data-testid="play-ranked"
-          className="rounded-lg bg-neutral-900 px-10 py-4 text-lg font-semibold text-white disabled:opacity-60 dark:bg-white dark:text-black"
-        >
-          {busy ? "Finding a match…" : unfinished ? "Continue your match" : "Play ranked"}
-        </button>
-        <p className="max-w-md text-sm text-neutral-500">
-          One solve, same scramble as your opponent. They may have already played it, or will play it later.
+        <p className="text-center text-xs text-muted">
+          <span className="font-medium text-fg">Find match:</span> rated, one solve on the same scramble as your opponent.{" "}
+          <span className="font-medium text-fg">Challenge a friend:</span> live room with an invite link, unrated.
         </p>
-        {error && <p className="text-sm text-red-500">{error}</p>}
       </section>
 
-      <CreateRoom />
+      <RatingHistory rows={history} rating={stats.rating} joinedAt={joinedAt} />
 
       {waiting.length > 0 && (
         <section className="flex flex-col gap-2">
-          <h2 className="text-lg font-semibold">Waiting for results</h2>
+          <h2 className="text-lg">Waiting for results</h2>
           <ul className="text-sm" data-testid="waiting">
             {waiting.map((m) => (
-              <li key={m.id} className="flex justify-between border-b border-neutral-500/20 py-2">
-                <Link className="underline" href={`/ranked/m/${m.id}`}>
+              <li key={m.id} className="flex justify-between border-b border-line py-2">
+                <Link className="link" href={`/ranked/m/${m.id}`}>
                   {m.opponent?.username ? `vs ${m.opponent.username}` : "Waiting for an opponent"}
                 </Link>
-                <span className="text-neutral-500">{m.status === "open" ? "not claimed yet" : "opponent still to play"}</span>
+                <span className="text-muted">{m.status === "open" ? "not claimed yet" : "opponent still to play"}</span>
               </li>
             ))}
           </ul>
@@ -85,14 +95,14 @@ export function RankedClient({ userId, profile, matches }: Props) {
       )}
 
       <section className="flex flex-col gap-2">
-        <h2 className="text-lg font-semibold">Recent matches</h2>
+        <h2 className="text-lg">Recent matches</h2>
         {done.length === 0 ? (
-          <p className="text-sm text-neutral-500">No finished matches yet.</p>
+          <p className="text-sm text-muted">No finished matches yet.</p>
         ) : (
           <ul className="text-sm" data-testid="recent">
             {done.map((m) => (
-              <li key={m.id} className="grid grid-cols-[1fr_auto_auto] gap-4 border-b border-neutral-500/20 py-2">
-                <Link className="underline" href={`/ranked/m/${m.id}`}>
+              <li key={m.id} className="grid grid-cols-[1fr_auto_auto] gap-4 border-b border-line py-2">
+                <Link className="link" href={`/ranked/m/${m.id}`}>
                   {m.status === "resolved" ? `vs ${m.opponent?.username ?? "?"}` : m.status === "bye" ? "Bye (unclaimed)" : "Cancelled"}
                 </Link>
                 <span className="font-mono">
