@@ -126,6 +126,10 @@ Order agreed: 16 → 14 → 15 → 17 → 11 (free) → 9 → 12 → 10 / 11 (pr
   `tests/db/challenge_test.sql`, `tests/e2e/challenge.spec.ts`, `/c/[code]`,
   `/share/daily/...`. Not done: challenges from live-room rounds (the SQL allows them;
   no button yet).
+- **Phase 17 — Weekly "Coming soon".** Done: `/weekly` with Notify me
+  (`profiles.settings.notify_weekly`; `/admin` shows how many want it), linked from
+  `/daily`. Settings writers now merge into `profiles.settings` (`patchProfileSettings`)
+  instead of replacing it. The Weekly Comp itself is in `new_docs/SPEC_2.md` § 13.
 
 ## Phase 8 — Launch
 

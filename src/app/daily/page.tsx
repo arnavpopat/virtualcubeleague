@@ -33,6 +33,9 @@ export default async function DailyPage() {
         <h1 className="text-3xl font-semibold">Daily</h1>
         <p className="text-muted">Everyone in the world gets the same scrambles each UTC day.</p>
         <Countdown />
+        <p className="text-sm text-muted">
+          Coming soon: the <Link className="link" href="/weekly">Weekly Comp and Live Final</Link>.
+        </p>
       </header>
       {/* The cards share the grid's rows (subgrid), so titles, blurbs, buttons and boards line up
           side by side whatever each blurb wraps to. */}

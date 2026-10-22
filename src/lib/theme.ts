@@ -4,7 +4,7 @@
 // dark: variant and the CSS tokens key off it). Stored per browser in "vcl.theme" (read
 // by THEME_BOOT before first paint, so there's no flash) and synced to profiles.settings.
 import { useSyncExternalStore } from "react";
-import { loadSettings } from "@/lib/settings";
+import { patchProfileSettings } from "@/lib/profileSettings";
 import { createClient } from "@/lib/supabase/client";
 import { DEFAULT_THEME, THEME_EVENT as EVENT, THEME_KEY as KEY, type ThemePref, isThemePref } from "./themeBoot";
 
@@ -32,10 +32,7 @@ export async function setTheme(pref: ThemePref) {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user || user.is_anonymous) return;
-  const s = loadSettings();
-  await supabase.from("profiles")
-    .update({ settings: { colors: s.colors, animationMs: s.animationMs, theme: pref } })
-    .eq("id", user.id);
+  await patchProfileSettings(user.id, { theme: pref });
 }
 
 function subscribe(onChange: () => void) {
