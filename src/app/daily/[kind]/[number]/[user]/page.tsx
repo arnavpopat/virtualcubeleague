@@ -22,10 +22,11 @@ export default async function DailyPlayerPage({ params }: { params: Promise<{ ki
   const reader = over ? createAdminClient() : supabase;
   const [rows, { data: solves }] = await Promise.all([
     leaderboard(supabase, kind, event.day, 1000),
-    reader.from("solves").select("attempt_idx, dnf, time_ms, qtm, tps, scramble, moves")
+    reader.from("solves").select("id, attempt_idx, dnf, time_ms, qtm, tps, scramble, moves")
       .eq("daily_event_id", event.id).eq("user_id", who).order("attempt_idx"),
   ]);
   const row = rows.find((r) => r.user_id === who);
+  const { data: { user } } = await supabase.auth.getUser();
   if (!row) notFound();
   const back = event.day === utcToday() ? `/daily/${kind}` : `/daily/${kind}/${event.number}`;
   return (
@@ -38,6 +39,7 @@ export default async function DailyPlayerPage({ params }: { params: Promise<{ ki
         <DailyReplays
           solves={solves.map((s) => ({ ...s, attempt_idx: s.attempt_idx ?? 0, moves: (s.moves ?? []) as unknown as LogEntry[] }))}
           name={row.name}
+          challengeable={over && user?.id === who}
         />
       ) : (
         <p className="text-muted" data-testid="replays-locked">

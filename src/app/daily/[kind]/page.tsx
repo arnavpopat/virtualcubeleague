@@ -54,6 +54,8 @@ export default async function DailyKindPage({ params }: { params: Promise<{ kind
           .order("created_at", { ascending: false }).limit(12)
       : Promise.resolve({ data: [] }),
   ]);
+  const { data: prof } = me ? await supabase.from("profiles").select("username").eq("id", me).maybeSingle() : { data: null };
+  const sharePath = me && attempts.length >= (kind === "comp" ? 5 : 1) ? `/share/daily/${kind}/${event.number}/${prof?.username ?? me}` : null;
   const ao12 = averageOf((recent.data ?? []).reverse().map((s) => (s.dnf ? null : s.time_ms)), 12);
   const r = Array.isArray(myRank.data) ? myRank.data[0] : null;
 
@@ -70,6 +72,7 @@ export default async function DailyKindPage({ params }: { params: Promise<{ kind
         total={Number(r?.total ?? board.length)}
         ao12={typeof ao12 === "number" ? ao12 : null}
         streak={streak.data ?? 0}
+        sharePath={sharePath}
         board={<DailyBoard kind={kind} number={event.number} rows={board} me={me} />}
       />
     </div>

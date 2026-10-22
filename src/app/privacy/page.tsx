@@ -45,6 +45,12 @@ export default function PrivacyPage() {
           everyone once the day is over.
         </li>
         <li>
+          If you create a challenge link, anyone with the link sees your username and your time on that scramble. Taking
+          someone&apos;s challenge puts your username (or &quot;Guest&quot; and a number) and your time on that
+          challenge&apos;s results, which anyone with the link can see; the creator and other finishers can also watch
+          your replay.
+        </li>
+        <li>
           When nobody near a player&apos;s rating is online, a recent ranked solve of yours may be used as a
           &quot;ghost&quot;: after they solve the same scramble, they see your username, your rating at the time, your
           time and a replay of your solve.

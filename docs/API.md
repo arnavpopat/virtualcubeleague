@@ -44,6 +44,18 @@ Clients may `update` only `profiles.username`, `profiles.keymap`, and
 | `daily_my_rank(kind, day?)` | authenticated | `{rank, total}` |
 | `daily_streak(user, kind)` | anyone | consecutive completed days |
 
+### Challenge links (docs/SPEC.md § 2.5)
+
+| RPC | Who | Notes |
+|---|---|---|
+| `challenge_create(solve_id)` | authenticated | Code for one of my non-DNF solves whose scramble is out of play (else `scramble still in play`). Same solve again returns the same code. 30 per hour |
+| `challenge_info(code)` | anyone | `challenge_id, creator_id, creator_username, creator_time_ms, puzzle, expires_at, attempts, expired, source_solve_id`; never the scramble |
+| `challenge_start(code)` | authenticated (guests too) | `{participant_id, scramble, started_at}`. Refuses your own, expired, already attempted, or a scramble you've seen. Submit through `POST /api/solve/submit` |
+| `challenge_results(code)` | anyone | `rank, user_id, name, is_guest, time_ms, dnf, is_creator` |
+
+The `challenges` table isn't client-readable. Solves: the creator and anyone who finished a
+challenge can read its attempts and its source solve (`solves_read_challenge`).
+
 `daily_events` metadata (`id, day, kind, number, puzzle, starts_at, ends_at`) is public;
 `scrambles` never is. Events are created by `ensure_daily_events()` from housekeeping
 (today and tomorrow, 1 + 5 scrambles a day from the ranked pool).
@@ -108,6 +120,7 @@ and scrambles the user already submitted (`409`), runs `verify()` (`422` on
 failure, or if the solve took longer than the time since the scramble was
 issued), then `rpc solo_submit(user_id, scramble, ...)` with the service role.
 Anonymous solo solves (random-move scrambles) stay in the browser.
+Response: `{ solve: { id, time_ms, qtm, tps } }` (the id lets Solo offer a challenge link).
 
 ### Auth routes
 `/login` signs in with email + password (`signInWithPassword`), registers with

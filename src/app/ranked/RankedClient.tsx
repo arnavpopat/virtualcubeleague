@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ChallengeFriend } from "@/components/ChallengeFriend";
+import { PlayFriend } from "@/components/PlayFriend";
 import { RatingDelta } from "@/components/RatingDelta";
 import type { MatchRow } from "@/lib/ranked/data";
 import { enqueueRanked } from "@/lib/ranked/enqueue";
@@ -36,7 +36,9 @@ export function RankedClient({ userId, stats, history, joinedAt, matches }: Prop
     return () => clearInterval(id);
   }, [router]);
 
-  const unfinished = matches.find((m) => (m.status === "open" || m.status === "both_claimed") && !m.my_finished_at);
+  // "Continue" only once I've pressed Start (the scramble is revealed and the clock is running).
+  // Find match alone just holds a match for me; enqueue returns it again, and it lapses after 10 min.
+  const started = matches.some((m) => (m.status === "open" || m.status === "both_claimed") && m.my_started_at && !m.my_finished_at);
   const waiting = matches.filter((m) => (m.status === "open" || m.status === "both_claimed") && m.my_finished_at);
   const done = matches.filter((m) => m.status === "resolved" || m.status === "bye" || m.status === "cancelled");
 
@@ -64,15 +66,15 @@ export function RankedClient({ userId, stats, history, joinedAt, matches }: Prop
               className={btn("accent", "lg", "w-full")}
             >
               <Crown size={18} />
-              {busy ? "Finding a match…" : unfinished ? "Continue your match" : "Find match"}
+              {busy ? "Finding a match…" : started ? "Continue your match" : "Find match"}
             </button>
             {error && <p className="text-sm text-danger">{error}</p>}
           </div>
-          <ChallengeFriend />
+          <PlayFriend />
         </div>
         <p className="text-center text-xs text-muted">
           <span className="font-medium text-fg">Find match:</span> rated, one solve on the same scramble as your opponent.{" "}
-          <span className="font-medium text-fg">Challenge a friend:</span> live room with an invite link, unrated.
+          <span className="font-medium text-fg">Play a friend:</span> live room with an invite link, unrated.
         </p>
       </section>
 

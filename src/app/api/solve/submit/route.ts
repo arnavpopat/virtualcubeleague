@@ -1,5 +1,5 @@
 // POST /api/solve/submit (docs/API.md): the verified submit path for ranked
-// matches, live rounds and daily attempts. Client-reported times are never trusted.
+// matches, live rounds, daily attempts and challenges. Client-reported times are never trusted.
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { verify } from "@/engine";
@@ -32,7 +32,7 @@ export async function POST(request: Request) {
   const admin = createAdminClient();
   const { data: p } = await admin
     .from("participants")
-    .select("id, user_id, match_id, room_round_id, daily_event_id, attempt_idx, started_at, finished_at")
+    .select("id, user_id, match_id, room_round_id, daily_event_id, attempt_idx, challenge_id, started_at, finished_at")
     .eq("id", body.participant_id)
     .maybeSingle();
   if (!p || p.user_id !== user.id) return NextResponse.json({ error: "not your solve" }, { status: 404 });
@@ -105,9 +105,13 @@ type Admin = ReturnType<typeof createAdminClient>;
 
 async function scrambleFor(
   admin: Admin,
-  p: { match_id: string | null; room_round_id: string | null; daily_event_id: string | null; attempt_idx: number | null },
+  p: { match_id: string | null; room_round_id: string | null; daily_event_id: string | null; attempt_idx: number | null; challenge_id: string | null },
 ) {
   if (p.daily_event_id) return dailyScramble(admin, p.daily_event_id, p.attempt_idx!);
+  if (p.challenge_id) {
+    const { data } = await admin.from("challenges").select("scramble").eq("id", p.challenge_id).single();
+    return data?.scramble ?? null;
+  }
   if (p.match_id) {
     const { data } = await admin.from("matches").select("scramble").eq("id", p.match_id).single();
     return data?.scramble ?? null;

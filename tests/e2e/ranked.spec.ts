@@ -142,3 +142,23 @@ test("abandoning after Start is a DNF at the deadline, and the solver wins", asy
   const { data: dnf } = await admin.from("solves").select("dnf, flags").eq("match_id", matchId).eq("user_id", d.id).single();
   expect(dnf).toMatchObject({ dnf: true, flags: ["TIMEOUT"] });
 });
+
+test("'Continue your match' only once Start was pressed; Find match alone holds the same match", async ({ browser }) => {
+  const a = await player(browser, "hold");
+  await a.page.getByTestId("play-ranked").click();
+  await a.page.waitForURL(/\/ranked\/m\//);
+  const held = a.page.url().split("/").pop()!;
+
+  // Left without pressing Start: nothing to continue, and Find match returns the same match.
+  await a.page.goto("/ranked");
+  await expect(a.page.getByTestId("play-ranked")).toHaveText(/^Find match$/);
+  await a.page.getByTestId("play-ranked").click();
+  await a.page.waitForURL(`**/ranked/m/${held}`);
+
+  // Started (scramble revealed, clock running): now it's "Continue your match".
+  await a.page.getByTestId("start").click();
+  await expect(a.page.getByTestId("phase")).toHaveAttribute("data-phase", "inspecting");
+  a.page.once("dialog", (d) => d.accept()); // beforeunload
+  await a.page.goto("/ranked");
+  await expect(a.page.getByTestId("play-ranked")).toHaveText(/Continue your match/);
+});

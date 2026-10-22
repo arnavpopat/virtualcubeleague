@@ -20,6 +20,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useHydrated } from "@/lib/useHydrated";
 import { useSettings } from "@/lib/useSettings";
 import { btn, card } from "@/components/ui";
+import { ShareButton } from "@/components/ShareButton";
 import { ShareBox } from "../ShareBox";
 
 interface Props {
@@ -33,10 +34,12 @@ interface Props {
   /** Your ao12 before today (for the share squares); null without 12 solves. */
   ao12: number | null;
   streak: number;
+  /** This result's public share page (/share/daily/...), once there is a result. */
+  sharePath: string | null;
   board: ReactNode;
 }
 
-export function DailyPlay({ kind, event, session, attempts, unfinished, rank, total, ao12, streak, board }: Props) {
+export function DailyPlay({ kind, event, session, attempts, unfinished, rank, total, ao12, streak, sharePath, board }: Props) {
   const router = useRouter();
   const { settings } = useSettings();
   const hydrated = useHydrated();
@@ -215,6 +218,9 @@ export function DailyPlay({ kind, event, session, attempts, unfinished, rank, to
           )}
           {streak > 1 && <p className="text-sm text-muted" data-testid="daily-streak">{streak}-day streak</p>}
           {shareText && <ShareBox text={shareText} />}
+          {sharePath && hydrated && (
+            <ShareButton url={`${location.origin}${sharePath}`} imageUrl={`${sharePath}/opengraph-image`} label="Share link" />
+          )}
           {session === "guest" && kind === "scramble" && (
             <p className="max-w-sm text-sm" data-testid="guest-cta">
               <Link className="link" href="/login?next=/daily/comp">Sign up</Link> to keep your streak and play today&apos;s Daily Comp.

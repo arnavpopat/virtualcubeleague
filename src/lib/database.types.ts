@@ -14,6 +14,75 @@ export type Database = {
   }
   public: {
     Tables: {
+      challenges: {
+        Row: {
+          code: string
+          created_at: string
+          creator: string
+          expires_at: string
+          id: string
+          puzzle: Database["public"]["Enums"]["puzzle_t"]
+          scramble: string
+          source_solve_id: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          creator: string
+          expires_at?: string
+          id?: string
+          puzzle?: Database["public"]["Enums"]["puzzle_t"]
+          scramble: string
+          source_solve_id: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          creator?: string
+          expires_at?: string
+          id?: string
+          puzzle?: Database["public"]["Enums"]["puzzle_t"]
+          scramble?: string
+          source_solve_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "challenges_creator_fkey"
+            columns: ["creator"]
+            isOneToOne: false
+            referencedRelation: "leaderboard_all_time"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "challenges_creator_fkey"
+            columns: ["creator"]
+            isOneToOne: false
+            referencedRelation: "leaderboard_fastest"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "challenges_creator_fkey"
+            columns: ["creator"]
+            isOneToOne: false
+            referencedRelation: "leaderboard_weekly"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "challenges_creator_fkey"
+            columns: ["creator"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "challenges_source_solve_id_fkey"
+            columns: ["source_solve_id"]
+            isOneToOne: false
+            referencedRelation: "solves"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       daily_events: {
         Row: {
           day: string
@@ -287,6 +356,7 @@ export type Database = {
       participants: {
         Row: {
           attempt_idx: number | null
+          challenge_id: string | null
           daily_event_id: string | null
           deadline_at: string
           finished_at: string | null
@@ -298,6 +368,7 @@ export type Database = {
         }
         Insert: {
           attempt_idx?: number | null
+          challenge_id?: string | null
           daily_event_id?: string | null
           deadline_at?: string
           finished_at?: string | null
@@ -309,6 +380,7 @@ export type Database = {
         }
         Update: {
           attempt_idx?: number | null
+          challenge_id?: string | null
           daily_event_id?: string | null
           deadline_at?: string
           finished_at?: string | null
@@ -319,6 +391,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "participants_challenge_id_fkey"
+            columns: ["challenge_id"]
+            isOneToOne: false
+            referencedRelation: "challenges"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "participants_daily_event_id_fkey"
             columns: ["daily_event_id"]
@@ -728,6 +807,7 @@ export type Database = {
       solves: {
         Row: {
           attempt_idx: number | null
+          challenge_id: string | null
           created_at: string
           daily_event_id: string | null
           dnf: boolean
@@ -749,6 +829,7 @@ export type Database = {
         }
         Insert: {
           attempt_idx?: number | null
+          challenge_id?: string | null
           created_at?: string
           daily_event_id?: string | null
           dnf?: boolean
@@ -770,6 +851,7 @@ export type Database = {
         }
         Update: {
           attempt_idx?: number | null
+          challenge_id?: string | null
           created_at?: string
           daily_event_id?: string | null
           dnf?: boolean
@@ -790,6 +872,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "solves_challenge_id_fkey"
+            columns: ["challenge_id"]
+            isOneToOne: false
+            referencedRelation: "challenges"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "solves_daily_event_id_fkey"
             columns: ["daily_event_id"]
@@ -1013,6 +1102,43 @@ export type Database = {
       }
     }
     Functions: {
+      can_see_challenge: { Args: { p_challenge: string }; Returns: boolean }
+      challenge_create: { Args: { p_solve: string }; Returns: string }
+      challenge_info: {
+        Args: { p_code: string }
+        Returns: {
+          attempts: number
+          challenge_id: string
+          creator_id: string
+          creator_time_ms: number
+          creator_username: string
+          expired: boolean
+          expires_at: string
+          puzzle: Database["public"]["Enums"]["puzzle_t"]
+          source_solve_id: string
+        }[]
+      }
+      challenge_results: {
+        Args: { p_code: string }
+        Returns: {
+          dnf: boolean
+          is_creator: boolean
+          is_guest: boolean
+          name: string
+          rank: number
+          time_ms: number
+          user_id: string
+        }[]
+      }
+      challenge_source_visible: { Args: { p_solve: string }; Returns: boolean }
+      challenge_start: {
+        Args: { p_code: string }
+        Returns: {
+          participant_id: string
+          scramble: string
+          started_at: string
+        }[]
+      }
       daily_done: { Args: { p_event: string }; Returns: boolean }
       daily_leaderboard: {
         Args: {

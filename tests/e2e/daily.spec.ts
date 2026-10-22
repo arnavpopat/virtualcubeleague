@@ -70,7 +70,16 @@ test("guest plays the Daily Scramble: no account, result, share text, leaderboar
   await expect(page.getByTestId("guest-cta")).toContainText("Sign up to keep your streak");
   const mine = page.locator("tr[data-me]");
   await expect(mine).toContainText(/Guest \d{4}/);
-  users.push((await mine.getAttribute("data-user"))!);
+  const guestId = (await mine.getAttribute("data-user"))!;
+  users.push(guestId);
+
+  // A guest's share link uses their id; the page names them only as Guest NNNN.
+  const { data: ev } = await admin.from("daily_events").select("number").eq("kind", "scramble")
+    .eq("day", new Date().toISOString().slice(0, 10)).single();
+  await expect(page.getByTestId("share-image")).toHaveAttribute("href", `/share/daily/scramble/${ev!.number}/${guestId}/opengraph-image`);
+  const shared = await (await browser.newContext()).newPage();
+  await shared.goto(`/share/daily/scramble/${ev!.number}/${guestId}`);
+  await expect(shared.getByTestId("share-daily")).toContainText(/Guest \d{4} placed \d+(st|nd|rd|th) of \d+/);
 
   // One attempt only; the comp needs an account.
   await page.reload();
@@ -106,6 +115,17 @@ test("account plays the Daily Comp: a refresh mid-attempt is a DNF, then WCA Ao5
   await expect(page.getByTestId("share-text")).toContainText(/VCL Daily Comp #\d+ · Ao5 \d+\.\d\d\n🟥 \(DNF\)/);
   // Finished: everyone's times are visible to me now.
   await expect(page.locator("tr[data-me]")).toContainText("(DNF)");
+
+  // The share page names only dana; the preview image renders.
+  const { data: ev } = await admin.from("daily_events").select("number").eq("kind", "comp")
+    .eq("day", new Date().toISOString().slice(0, 10)).single();
+  const shared = await (await browser.newContext()).newPage();
+  await shared.goto(`/share/daily/comp/${ev!.number}/${dana.username}`);
+  await expect(shared.getByTestId("share-daily")).toContainText(`${dana.username} placed`);
+  await expect(shared.getByTestId("share-daily")).toContainText("(DNF)");
+  const img = await shared.request.get(`/share/daily/comp/${ev!.number}/${dana.username}/opengraph-image`);
+  expect(img.status()).toBe(200);
+  expect(img.headers()["content-type"]).toContain("image/png");
 
   const { data: solves } = await admin.from("solves").select("attempt_idx, dnf, flags").eq("user_id", dana.id).order("attempt_idx");
   expect(solves!.map((s) => s.dnf)).toEqual([true, false, false, false, false]);
