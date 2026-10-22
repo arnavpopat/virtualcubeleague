@@ -4,6 +4,7 @@ import { requireAdmin } from "@/lib/admin";
 import { FLAG_INFO, SUSPICIOUS_FLAGS } from "@/lib/flags";
 import { formatTime } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { DailyReview } from "./DailyReview";
 
 export const metadata: Metadata = { title: "Admin · VirtualCubeLeague", robots: { index: false } };
 
@@ -32,6 +33,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <p className="text-sm text-muted">
         Flags never block a solve; they mark it for review here. Latest 100.
       </p>
+      <DailyReview />
+      <h2 className="text-xl">All flagged solves</h2>
       {!solves?.length ? (
         <p className="py-10 text-center text-muted" data-testid="admin-empty">Nothing flagged.</p>
       ) : (

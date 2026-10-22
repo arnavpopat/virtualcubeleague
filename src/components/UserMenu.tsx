@@ -10,10 +10,12 @@ export async function UserMenu() {
   }
   const { data: profile } = await supabase.from("profiles").select("username, is_admin").eq("id", user.id).single();
   return (
-    <div className="ml-auto flex items-center gap-1">
+    <div className="ml-auto flex min-w-0 items-center gap-1">
       {profile?.is_admin && <Link href="/admin" className={btn("ghost", "sm")}>Admin</Link>}
       {profile?.username ? (
-        <Link href={`/u/${profile.username}`} className={btn("ghost", "sm", "font-mono text-fg")} data-testid="me">{profile.username}</Link>
+        <Link href={`/u/${profile.username}`} className={btn("ghost", "sm", "min-w-0 font-mono text-fg")} data-testid="me">
+          <span className="max-w-[8rem] truncate sm:max-w-none">{profile.username}</span>
+        </Link>
       ) : (
         <Link href="/onboarding" className={btn("ghost", "sm")}>Choose a username</Link>
       )}

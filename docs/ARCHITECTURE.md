@@ -127,7 +127,22 @@ Both players' profile rows are locked in id order, so two matches between the
 same players in swapped roles can't deadlock.
 (Tested in `tests/db/run.sh`.)
 
-### 3.4 Live Private Match
+### 3.4 Daily Scramble / Daily Comp
+
+```
+housekeeping (every minute) ─▶ ensure_daily_events(): today's + tomorrow's
+   daily_events, scrambles taken from the ranked pool (take_scrambles)
+client ──rpc daily_start(kind)──▶ DNF any unfinished attempt, insert participant
+   (daily_event_id, attempt_idx; deadline = min(10 min, end of day)) ─▶ scramble
+client ──POST /api/solve/submit──▶ verify ─▶ solve_submit (daily branch, same
+   inspection enforcement) ─▶ response with your rank so far
+```
+Visibility: `daily_leaderboard()` (security definer) is public but returns per-attempt
+times only once `daily_done()` or the day is over; the `solves_read_daily` policy uses the
+same rule for replays. After the day ends the archive pages read replays with the service
+role, since they're public by then.
+
+### 3.5 Live Private Match
 
 ```
 host ──rpc room_create(format)──▶ rooms row, returns code

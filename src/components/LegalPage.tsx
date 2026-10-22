@@ -1,6 +1,6 @@
 // Shared layout for /privacy and /terms: readable prose without a typography plugin.
 export const CONTACT_EMAIL = "support@virtualcubeleague.com";
-export const LEGAL_UPDATED = "October 21, 2026";
+export const LEGAL_UPDATED = "October 22, 2026";
 
 export function LegalPage({ title, children }: { title: string; children: React.ReactNode }) {
   return (
