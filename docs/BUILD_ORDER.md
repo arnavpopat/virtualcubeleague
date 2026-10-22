@@ -126,6 +126,10 @@ Order agreed: 16 → 14 → 15 → 17 → 11 (free) → 9 → 12 → 10 / 11 (pr
   `tests/db/challenge_test.sql`, `tests/e2e/challenge.spec.ts`, `/c/[code]`,
   `/share/daily/...`. Not done: challenges from live-room rounds (the SQL allows them;
   no button yet).
+- **Phase 11 (free part) — Stats.** Done: `/stats`, `/stats/history` (+ CSV), `/stats/solve/[id]`,
+  `/stats/ranked`; `src/lib/stats/` (WCA averages in a Web Worker, ranked bands/margins),
+  `TrendChart`. No schema change. Premium part (CFOP breakdown, Move log view) waits on
+  Phases 9–10.
 - **Phase 17 — Weekly "Coming soon".** Done: `/weekly` with Notify me
   (`profiles.settings.notify_weekly`; `/admin` shows how many want it), linked from
   `/daily`. Settings writers now merge into `profiles.settings` (`patchProfileSettings`)

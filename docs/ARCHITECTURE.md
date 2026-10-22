@@ -142,7 +142,13 @@ times only once `daily_done()` or the day is over; the `solves_read_daily` polic
 same rule for replays. After the day ends the archive pages read replays with the service
 role, since they're public by then.
 
-### 3.5 Live Private Match
+### 3.5 Stats
+Client-side: the Stats pages read the player's own `solves` (RLS, paged 1000 at a time) and
+compute averages, PBs and rolling series in a Web Worker (`src/lib/stats/stats.worker.ts`),
+so 10k solves with ao1000 don't block the page. `/stats/ranked` is a server component reading
+`my_matches`, `rating_history` and the visible solves.
+
+### 3.6 Live Private Match
 
 ```
 host ──rpc room_create(format)──▶ rooms row, returns code
