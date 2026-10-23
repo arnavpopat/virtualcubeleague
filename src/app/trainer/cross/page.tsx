@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Cross trainer · VirtualCubeLeague" 
 export default async function CrossTrainerPage() {
   const { data: { user } } = await (await createClient()).auth.getUser();
   return (
-    <div className="mx-auto flex max-w-4xl flex-col items-center gap-5 px-4 py-8">
+    <div className="mx-auto flex max-w-4xl flex-col items-center gap-5 px-4 py-6">
       <CrossTrainer userId={user?.id ?? null} />
     </div>
   );

@@ -102,39 +102,42 @@ export function TrainerDrill({ set, ids, userId }: { set: CaseSetId; ids: string
 
   return (
     <div className="flex w-full flex-col items-center gap-5" data-testid="drill" data-case={current?.id ?? ""} data-state={last ? "done" : phase}>
-      <CubeStage>
-        <header className="flex w-full flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-sm text-muted"><Link className="hover:underline" href={`/trainer/${set}`}>{SETS[set].title} trainer</Link></p>
-            <h1 className="text-2xl font-semibold" data-testid="drill-case">
-              {last || showAlg ? current?.name : `${SETS[set].title} drill`}
-            </h1>
-          </div>
-          <div className="flex flex-wrap gap-1.5 text-xs">
-            <button className={pill(showAlg, "px-3 py-1 text-xs")} aria-pressed={showAlg} onClick={() => setShowAlg(!showAlg)}>Show alg</button>
-            <button className={pill(inspect, "px-3 py-1 text-xs")} aria-pressed={inspect} onClick={() => setInspect(!inspect)}>15s inspection</button>
-            <button className={pill(auto, "px-3 py-1 text-xs")} aria-pressed={auto} onClick={() => setAuto(!auto)}>Auto-advance</button>
-          </div>
-        </header>
-
-        <p className="min-h-6 text-center font-mono text-sm" data-testid="drill-alg">{current && (showAlg || last) ? algFor(current) : ""}</p>
-        <SolveSurface ref={surface} settings={settings} onPhase={setPhase} onFinish={onFinish} timer="right" />
-
-        {last ? (
-          <div className="flex flex-col items-center gap-2 text-center" data-testid="drill-result" data-success={last.success}>
-            <p className="text-lg">
-              {last.success ? <>{formatTime(last.timeMs)} · {last.moves} moves</> : "DNF"} <span className="text-muted">· {last.c.name}</span>
+      <CubeStage
+        top={
+          <div className="flex w-full flex-wrap items-center justify-between gap-2">
+            <p>
+              <Link className="hover:underline" href={`/trainer/${set}`}>{SETS[set].title} trainer</Link>
+              {" · "}
+              <span className="font-semibold text-fg" data-testid="drill-case">{last || showAlg ? current?.name : `${SETS[set].title} drill`}</span>
             </p>
-            <button className={btn("accent", "md")} onClick={next} data-testid="drill-next">Next case <span className="text-xs opacity-75">(Space)</span></button>
-            <p className="text-xs text-muted">Esc to try this case again</p>
+            <div className="flex flex-wrap gap-1.5">
+              <button className={pill(showAlg, "px-3 py-1 text-xs")} aria-pressed={showAlg} onClick={() => setShowAlg(!showAlg)}>Show alg</button>
+              <button className={pill(inspect, "px-3 py-1 text-xs")} aria-pressed={inspect} onClick={() => setInspect(!inspect)}>15s inspection</button>
+              <button className={pill(auto, "px-3 py-1 text-xs")} aria-pressed={auto} onClick={() => setAuto(!auto)}>Auto-advance</button>
+            </div>
           </div>
-        ) : (
-          <p className="text-sm text-muted" data-testid="drill-hint">
-            {phase === "solving" ? "Solving…" : inspect ? "Inspecting. The timer starts on your first turn." : "The timer starts on your first turn."}{" "}
-            Esc restarts the case.
-          </p>
-        )}
-
+        }
+        scramble={<p className="text-center font-mono text-sm" data-testid="drill-alg">{current && (showAlg || last) ? algFor(current) : ""}</p>}
+        below={
+          <>
+            {last ? (
+              <div className="flex flex-col items-center gap-2 text-center" data-testid="drill-result" data-success={last.success}>
+                <p className="text-lg">
+                  {last.success ? <>{formatTime(last.timeMs)} · {last.moves} moves</> : "DNF"} <span className="text-muted">· {last.c.name}</span>
+                </p>
+                <button className={btn("accent", "md")} onClick={next} data-testid="drill-next">Next case <span className="text-xs opacity-75">(Space)</span></button>
+                <p className="text-xs text-muted">Esc to try this case again</p>
+              </div>
+            ) : (
+              <p className="text-sm text-muted" data-testid="drill-hint">
+                {phase === "solving" ? "Solving…" : inspect ? "Inspecting. The timer starts on your first turn." : "The timer starts on your first turn."}{" "}
+                Esc restarts the case.
+              </p>
+            )}
+          </>
+        }
+      >
+        <SolveSurface ref={surface} settings={settings} onPhase={setPhase} onFinish={onFinish} />
       </CubeStage>
 
       {history.length > 0 && (

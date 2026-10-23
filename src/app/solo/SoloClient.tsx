@@ -148,32 +148,38 @@ export function SoloClient() {
 
   return (
     <div className="mx-auto grid max-w-6xl gap-8 px-4 py-6 lg:grid-cols-[1fr_280px]">
-      <CubeStage>
-        <p className="min-h-6 text-center font-mono text-sm text-muted" data-testid="scramble">{scramble}</p>
+      <CubeStage
+        top="Solo practice"
+        scramble={<p className="text-center font-mono text-sm text-muted" data-testid="scramble">{scramble}</p>}
+        below={
+          <>
+            <p className="text-sm text-muted" data-testid="phase" data-phase={phase}>
+              {phase === "idle" && "Press Space to scramble. Turning the cube now is untimed practice."}
+              {phase === "inspecting" && "Inspecting. The timer starts on your first turn."}
+              {phase === "solving" && "Solving…"}
+              {phase === "done" &&
+                (last?.time != null
+                  ? `${formatTime(last.time)} · ${last.qtm} QTM · ${last.tps.toFixed(2)} TPS. Space for the next one.`
+                  : "DNF. Space for the next one.")}
+            </p>
+            <p className="min-h-4 text-xs text-muted" data-testid="save-status" data-status={saveStatus ?? ""}>
+              {saveStatus === "saving" && "Saving…"}
+              {saveStatus === "saved" && "Saved to your history."}
+              {saveStatus === "failed" && "Couldn't save this solve."}
+              {user === null && (
+                <>
+                  Solves stay in this browser. <Link className="link" href="/login?next=/solo">Sign in</Link> to keep them.
+                </>
+              )}
+            </p>
+            {phase === "done" && savedId && <ChallengeButton key={savedId} solveId={savedId} label="Challenge a friend with this scramble" />}
+            <p className="text-xs text-muted" data-testid="solo-hints">
+              Esc resets · <kbd>?</kbd> keys · <kbd>`</kbd> perf overlay · <Link className="link" href="/settings">Settings</Link>
+            </p>
+          </>
+        }
+      >
         <SolveSurface ref={surface} settings={settings} freePlay onPhase={setPhase} onFinish={onFinish} />
-        <p className="text-sm text-muted" data-testid="phase" data-phase={phase}>
-          {phase === "idle" && "Press Space to scramble. Turning the cube now is untimed practice."}
-          {phase === "inspecting" && "Inspecting. The timer starts on your first turn."}
-          {phase === "solving" && "Solving…"}
-          {phase === "done" &&
-            (last?.time != null
-              ? `${formatTime(last.time)} · ${last.qtm} QTM · ${last.tps.toFixed(2)} TPS. Space for the next one.`
-              : "DNF. Space for the next one.")}
-        </p>
-        <p className="min-h-4 text-xs text-muted" data-testid="save-status" data-status={saveStatus ?? ""}>
-          {saveStatus === "saving" && "Saving…"}
-          {saveStatus === "saved" && "Saved to your history."}
-          {saveStatus === "failed" && "Couldn't save this solve."}
-          {user === null && (
-            <>
-              Solves stay in this browser. <Link className="link" href="/login?next=/solo">Sign in</Link> to keep them.
-            </>
-          )}
-        </p>
-        {phase === "done" && savedId && <ChallengeButton key={savedId} solveId={savedId} label="Challenge a friend with this scramble" />}
-        <p className="text-xs text-muted" data-testid="solo-hints">
-          Esc resets · <kbd>?</kbd> keys · <kbd>`</kbd> perf overlay · <Link className="link" href="/settings">Settings</Link>
-        </p>
       </CubeStage>
       <SessionStats times={times} onClear={clear} />
     </div>

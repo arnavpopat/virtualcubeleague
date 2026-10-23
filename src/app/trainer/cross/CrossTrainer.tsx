@@ -102,37 +102,45 @@ export function CrossTrainer({ userId }: { userId: string | null }) {
 
   return (
     <div className="flex w-full flex-col items-center gap-5" data-testid="cross-trainer" data-state={result ? "done" : phase}>
-      <CubeStage>
-        <header className="flex w-full flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-sm text-muted"><Link className="hover:underline" href="/trainer">Trainer</Link></p>
-            <h1 className="text-2xl font-semibold">Cross trainer</h1>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            <button className={pill(!neutral, "px-3 py-1 text-xs")} aria-pressed={!neutral} onClick={() => setNeutral(false)}>White on bottom</button>
-            <button className={pill(neutral, "px-3 py-1 text-xs")} aria-pressed={neutral} onClick={() => setNeutral(true)} data-testid="neutral">Color neutral</button>
-            <button className={pill(inspect, "px-3 py-1 text-xs")} aria-pressed={inspect} onClick={() => setInspect(!inspect)}>15s inspection</button>
-          </div>
-        </header>
-        <p className="min-h-6 text-center font-mono text-sm text-muted" data-testid="scramble">{scramble}</p>
-        <SolveSurface ref={surface} settings={settings} onPhase={setPhase} onFinish={onFinish} timer="right" />
-        {result ? (
-          <div className="flex flex-col items-center gap-2 text-center" data-testid="cross-result">
-            <p className="text-lg">
-              {formatTime(result.timeMs)} · <span data-testid="cross-moves">{result.moves}</span> moves
-              {" "}vs optimal <strong data-testid="cross-optimal">{result.optimal.length}</strong>
-              {neutral && <> ({COLOR_NAMES[result.optimal.face]} was best)</>}
+      <CubeStage
+        top={
+          <div className="flex w-full flex-wrap items-center justify-between gap-2">
+            <p>
+              <Link className="hover:underline" href="/trainer">Trainer</Link>
+              {" · "}
+              <span className="font-semibold text-fg">Cross trainer</span>
             </p>
-            <p className="font-mono text-sm text-muted" data-testid="cross-solution">
-              {result.optimal.solution.join(" ") || "already solved"}
-            </p>
-            <button className={btn("accent", "md")} onClick={next} data-testid="cross-next">Next scramble <span className="text-xs opacity-75">(Space)</span></button>
+            <div className="flex flex-wrap gap-1.5">
+              <button className={pill(!neutral, "px-3 py-1 text-xs")} aria-pressed={!neutral} onClick={() => setNeutral(false)}>White on bottom</button>
+              <button className={pill(neutral, "px-3 py-1 text-xs")} aria-pressed={neutral} onClick={() => setNeutral(true)} data-testid="neutral">Color neutral</button>
+              <button className={pill(inspect, "px-3 py-1 text-xs")} aria-pressed={inspect} onClick={() => setInspect(!inspect)}>15s inspection</button>
+            </div>
           </div>
-        ) : (
-          <p className="text-sm text-muted" data-testid="cross-hint">
-            {neutral ? "Solve any one cross." : "Solve the white cross."} {inspect ? "15 seconds to plan; the timer starts on your first turn." : "The timer starts on your first turn."} Esc restarts.
-          </p>
-        )}
+        }
+        scramble={<p className="text-center font-mono text-sm text-muted" data-testid="scramble">{scramble}</p>}
+        below={
+          <>
+            {result ? (
+              <div className="flex flex-col items-center gap-2 text-center" data-testid="cross-result">
+                <p className="text-lg">
+                  {formatTime(result.timeMs)} · <span data-testid="cross-moves">{result.moves}</span> moves
+                  {" "}vs optimal <strong data-testid="cross-optimal">{result.optimal.length}</strong>
+                  {neutral && <> ({COLOR_NAMES[result.optimal.face]} was best)</>}
+                </p>
+                <p className="font-mono text-sm text-muted" data-testid="cross-solution">
+                  {result.optimal.solution.join(" ") || "already solved"}
+                </p>
+                <button className={btn("accent", "md")} onClick={next} data-testid="cross-next">Next scramble <span className="text-xs opacity-75">(Space)</span></button>
+              </div>
+            ) : (
+              <p className="text-sm text-muted" data-testid="cross-hint">
+                {neutral ? "Solve any one cross." : "Solve the white cross."} {inspect ? "15 seconds to plan; the timer starts on your first turn." : "The timer starts on your first turn."} Esc restarts.
+              </p>
+            )}
+          </>
+        }
+      >
+        <SolveSurface ref={surface} settings={settings} onPhase={setPhase} onFinish={onFinish} />
       </CubeStage>
       {history.length > 0 && <SessionSummary history={history} />}
     </div>

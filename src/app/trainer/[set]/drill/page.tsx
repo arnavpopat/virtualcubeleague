@@ -14,7 +14,7 @@ export default async function DrillPage({ params, searchParams }: { params: Prom
   if (!ids.length) notFound();
   const { data: { user } } = await (await createClient()).auth.getUser();
   return (
-    <div className="mx-auto flex max-w-4xl flex-col items-center gap-5 px-4 py-8">
+    <div className="mx-auto flex max-w-4xl flex-col items-center gap-5 px-4 py-6">
       <TrainerDrill set={set} ids={ids} userId={user?.id ?? null} />
     </div>
   );

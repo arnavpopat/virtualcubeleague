@@ -38,9 +38,12 @@ interface Props {
   /** This result's public share page (/share/daily/...), once there is a result. */
   sharePath: string | null;
   board: ReactNode;
+  /** The page header (title, blurb, countdown): above everything, or under the cube while playing. */
+  header: ReactNode;
+  title: string;
 }
 
-export function DailyPlay({ kind, event, session, attempts, unfinished, rank, total, ao12, streak, sharePath, board }: Props) {
+export function DailyPlay({ kind, event, session, attempts, unfinished, rank, total, ao12, streak, sharePath, board, header, title }: Props) {
   const router = useRouter();
   const { settings } = useSettings();
   const hydrated = useHydrated();
@@ -127,64 +130,85 @@ export function DailyPlay({ kind, event, session, attempts, unfinished, rank, to
   const solvingHere = stage === "solving" || stage === "submitting";
   const showCube = canPlay || solvingHere;
 
+  const attemptsRow = kind === "comp" && (
+    <ol className="grid w-full max-w-md grid-cols-5 gap-2 text-center" data-testid="attempts">
+      {Array.from({ length: 5 }, (_, i) => {
+        const a = attempts.find((x) => x.attempt_idx === i);
+        const list = done ? wcaList(times) : null;
+        return (
+          <li key={i} className={`${card} flex flex-col gap-0.5 px-1 py-2 ${i === attempts.length && !done ? "ring-2 ring-accent/40" : ""}`}>
+            <span className="text-[11px] text-muted">#{i + 1}</span>
+            <span className="font-mono text-sm tabular-nums" data-testid={`attempt-${i}`}>
+              {a ? (list ? list[i].text : showAttempt(a.dnf ? null : a.time_ms)) : "–"}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+
+  // One line above the cube: which Daily, and for the Comp the attempt and the times so far.
+  const context = [
+    `${title} #${event.number}`,
+    ...(kind === "comp" ? [`attempt ${Math.min(nextNo, 5)} of 5`, ...attempts.map((a) => showAttempt(a.dnf ? null : a.time_ms))] : []),
+  ].join(" · ");
+
   return (
     <div className="flex flex-col items-center gap-6" data-testid="daily-play" data-done={done}>
-      {kind === "comp" && (
-        <ol className="grid w-full max-w-md grid-cols-5 gap-2 text-center" data-testid="attempts">
-          {Array.from({ length: 5 }, (_, i) => {
-            const a = attempts.find((x) => x.attempt_idx === i);
-            const list = done ? wcaList(times) : null;
-            return (
-              <li key={i} className={`${card} flex flex-col gap-0.5 px-1 py-2 ${i === attempts.length && !done ? "ring-2 ring-accent/40" : ""}`}>
-                <span className="text-[11px] text-muted">#{i + 1}</span>
-                <span className="font-mono text-sm tabular-nums" data-testid={`attempt-${i}`}>
-                  {a ? (list ? list[i].text : showAttempt(a.dnf ? null : a.time_ms)) : "–"}
-                </span>
-              </li>
-            );
-          })}
-        </ol>
-      )}
+      {showCube ? (
+        <>
+          <CubeStage
+            top={<p data-testid="daily-context">{context}</p>}
+            scramble={<p className="text-center font-mono text-sm text-muted" data-testid="scramble">{scramble}</p>}
+            below={
+              <>
+                {stage === "solving" && (
+                  <p className="text-sm text-muted" data-testid="phase" data-phase={phase}>
+                    {phase === "inspecting" ? "Inspecting. The timer starts on your first turn." : "Solving…"}
+                  </p>
+                )}
+                {stage === "submitting" && <p data-testid="submitting">Submitting your solve…</p>}
 
-      {showCube && (
-        <CubeStage>
-          <p className="min-h-6 text-center font-mono text-sm text-muted" data-testid="scramble">{scramble}</p>
-          <SolveSurface ref={surface} settings={settings} onPhase={setPhase} onFinish={onFinish} timer="right" />
-          {stage === "solving" && (
-            <p className="text-sm text-muted" data-testid="phase" data-phase={phase}>
-              {phase === "inspecting" ? "Inspecting. The timer starts on your first turn." : "Solving…"}
-            </p>
-          )}
-          {stage === "submitting" && <p data-testid="submitting">Submitting your solve…</p>}
-
-          {canPlay && (stage === "ready" || stage === "starting") && (
-            <div className="flex flex-col items-center gap-3 text-center">
-              {unfinished && (
-                <p className="max-w-md text-sm text-muted" data-testid="unfinished">
-                  {kind === "comp"
-                    ? `Attempt ${(unfinished.attempt_idx ?? 0) + 1} was left unfinished. It counts as a DNF when you start the next one.`
-                    : `You started today's scramble but didn't finish. It counts as a DNF at ${new Date(unfinished.deadline_at).toLocaleTimeString()}.`}
-                </p>
-              )}
-              {kind === "scramble" && unfinished && (
-                <button className="text-sm link" onClick={() => submit({ participant_id: unfinished.id, dnf: true })} data-testid="record-dnf">
-                  Record the DNF now
-                </button>
-              )}
-              {(kind === "comp" || !unfinished) && (
-                <button
-                  onClick={start} disabled={stage === "starting" || !hydrated || keyboardBlocked} data-testid="daily-start"
-                  className={btn("accent", "lg", "min-w-48")}
-                >
-                  {stage === "starting" ? "Revealing…" : kind === "comp" ? `Start attempt ${Math.min(nextNo, 5)}` : "Start"}
-                </button>
-              )}
-              <p className="max-w-sm text-xs text-muted" data-testid="start-note">
-                Start reveals the scramble and begins 15s of inspection. Leaving or refreshing after that makes it a DNF.
-              </p>
-            </div>
-          )}
-        </CubeStage>
+                {canPlay && (stage === "ready" || stage === "starting") && (
+                  <div className="flex flex-col items-center gap-2 text-center">
+                    {unfinished && (
+                      <p className="max-w-md text-sm text-muted" data-testid="unfinished">
+                        {kind === "comp"
+                          ? `Attempt ${(unfinished.attempt_idx ?? 0) + 1} was left unfinished. It counts as a DNF when you start the next one.`
+                          : `You started today's scramble but didn't finish. It counts as a DNF at ${new Date(unfinished.deadline_at).toLocaleTimeString()}.`}
+                      </p>
+                    )}
+                    {kind === "scramble" && unfinished && (
+                      <button className="text-sm link" onClick={() => submit({ participant_id: unfinished.id, dnf: true })} data-testid="record-dnf">
+                        Record the DNF now
+                      </button>
+                    )}
+                    {(kind === "comp" || !unfinished) && (
+                      <button
+                        onClick={start} disabled={stage === "starting" || !hydrated || keyboardBlocked} data-testid="daily-start"
+                        className={btn("accent", "lg", "min-w-48")}
+                      >
+                        {stage === "starting" ? "Revealing…" : kind === "comp" ? `Start attempt ${Math.min(nextNo, 5)}` : "Start"}
+                      </button>
+                    )}
+                    <p className="max-w-sm text-xs text-muted" data-testid="start-note">
+                      Start reveals the scramble and begins 15s of inspection. Leaving or refreshing after that makes it a DNF.
+                    </p>
+                  </div>
+                )}
+              </>
+            }
+          >
+            <SolveSurface ref={surface} settings={settings} onPhase={setPhase} onFinish={onFinish} />
+          </CubeStage>
+          {header}
+          {attemptsRow}
+        </>
+      ) : (
+        <>
+          {header}
+          {attemptsRow}
+        </>
       )}
 
       {kind === "comp" && !done && session !== "account" && (

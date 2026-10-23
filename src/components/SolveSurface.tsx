@@ -25,8 +25,8 @@ interface Props {
   freePlay?: boolean;
   onPhase?: (phase: SolvePhase) => void;
   onFinish?: (result: SolveResult) => void;
-  /** Where the timer sits on wide screens (it always stacks below on narrow ones); "none" hides it. */
-  timer?: "below" | "right" | "none";
+  /** The timer sits under the cube (the same in every mode); "none" hides it. */
+  timer?: "below" | "none";
   /** Cover the cube with "desktop keyboard required" on touch-only devices (default true). */
   requireKeyboard?: boolean;
   /** Overlays (absolutely positioned over the cube and timer), e.g. a countdown. */
@@ -111,8 +111,8 @@ export function SolveSurface({ ref, settings, freePlay = false, onPhase, onFinis
   return (
     // Fills the height its CubeStage leaves; the cube is the largest square that fits (up to 520px).
     // Never taller than the biggest cube plus the timer, so what follows stays right under it.
-    <div className={`relative flex max-h-[calc(min(520px,100vw-2rem)+4.75rem)] min-h-0 w-full flex-1 flex-col items-center justify-center gap-4 ${timer === "right" ? "md:max-h-[520px] md:flex-row md:justify-center md:gap-10" : ""}`}>
-      <div className={`flex max-h-[min(520px,calc(100vw-2rem))] min-h-0 w-full flex-1 items-center justify-center [container-type:size] ${timer === "right" ? "md:max-w-[520px] md:self-stretch" : ""}`}>
+    <div className="relative flex max-h-[calc(min(520px,100vw-2rem)+4.75rem)] min-h-0 w-full flex-1 flex-col items-center justify-center gap-4">
+      <div className="flex max-h-[min(520px,calc(100vw-2rem))] min-h-0 w-full flex-1 items-center justify-center [container-type:size]">
         <div className="relative aspect-square w-[min(100cqw,100cqh,520px)]">
             <canvas ref={canvasRef} className="h-full w-full touch-none" aria-label="Cube" />
           {requireKeyboard && blocked && <KeyboardRequired />}
@@ -120,7 +120,7 @@ export function SolveSurface({ ref, settings, freePlay = false, onPhase, onFinis
       </div>
       <div
         ref={timerRef} aria-live="off" data-testid="timer"
-        className={`font-mono text-6xl tabular-nums ${timer === "right" ? "md:w-56 md:shrink-0" : ""} ${timer === "none" ? "hidden" : ""}`}
+        className={`font-mono text-6xl tabular-nums ${timer === "none" ? "hidden" : ""}`}
       />
       <DevOverlay sessionRef={sessionRef} />
       {children}

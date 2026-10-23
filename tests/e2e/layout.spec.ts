@@ -83,6 +83,41 @@ for (const viewport of VIEWPORTS) {
   });
 }
 
+test("the cube is the same size and in the same place on every solve page", async ({ browser }) => {
+  const page = await signedIn(browser, VIEWPORTS[0], "/solo");
+  const cube = async () => {
+    await page.waitForTimeout(400); // the stage sizes itself after hydration
+    const b = (await page.getByLabel("Cube", { exact: true }).boundingBox())!;
+    return { x: Math.round(b.x + b.width / 2), y: Math.round(b.y), size: Math.round(b.width) };
+  };
+  await page.waitForFunction(() => window.__vcl !== undefined);
+  const solo = await cube();
+  const pages: [string, () => Promise<void>][] = [
+    ["ranked", async () => {
+      await page.goto("/ranked");
+      await page.getByTestId("play-ranked").click();
+      await page.waitForURL(/\/ranked\/m\//);
+      await expect(page.getByTestId("start")).toBeVisible();
+    }],
+    ["daily scramble", async () => { await page.goto("/daily/scramble"); await expect(page.getByTestId("daily-start")).toBeVisible(); }],
+    ["daily comp", async () => { await page.goto("/daily/comp"); await expect(page.getByTestId("daily-start")).toBeVisible(); }],
+    ["room", async () => {
+      await page.goto("/ranked");
+      await page.getByTestId("create-room").click();
+      await page.waitForURL(/\/r\/[A-Z0-9]{6}$/);
+      await expect(page.getByTestId("ready")).toBeVisible();
+    }],
+    ["drill", async () => { await page.goto("/trainer/oll/drill?cases=OLL-27"); await expect(page.getByTestId("drill-hint")).toBeVisible(); }],
+    ["cross", async () => { await page.goto("/trainer/cross"); await expect(page.getByTestId("cross-hint")).toBeVisible(); }],
+  ];
+  for (const [name, open] of pages) {
+    await open();
+    const c = await cube();
+    expect(Math.abs(c.size - solo.size), `${name} cube size ${c.size} vs solo ${solo.size}`).toBeLessThanOrEqual(2);
+    expect(Math.abs(c.y - solo.y), `${name} cube top ${c.y} vs solo ${solo.y}`).toBeLessThanOrEqual(2);
+  }
+});
+
 test("no scrolling while solving: the page is locked during inspection", async ({ browser }) => {
   const page = await (await browser.newContext({ viewport: VIEWPORTS[1] })).newPage();
   await page.goto("/solo");

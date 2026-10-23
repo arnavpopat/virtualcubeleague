@@ -353,15 +353,49 @@ export function RoomClient({ code }: { code: string }) {
   return (
     <div className="mx-auto grid max-w-6xl gap-8 px-4 py-6 lg:grid-cols-[1fr_300px]" data-testid="room" data-status={room?.status ?? "loading"}>
       <section className="flex flex-col items-center gap-4">
-        <CubeStage>
-          <header className="flex flex-wrap items-center justify-center gap-3 text-sm">
-            <span className="font-mono text-lg">{code}</span>
-            <span className="text-muted">{room ? FORMAT_LABEL[room.format] : ""} · unrated</span>
-            <button className={btn("secondary", "sm")} onClick={copyLink}>Copy invite link</button>
-          </header>
+        <CubeStage
+          top={
+            <>
+              <span className="font-mono text-base text-fg">{code}</span>
+              <span>{room ? FORMAT_LABEL[room.format] : ""} · unrated</span>
+              <button className={btn("secondary", "sm")} onClick={copyLink}>Copy invite link</button>
+            </>
+          }
+          scramble={<p className="text-center font-mono text-sm text-muted" data-testid="scramble">{active ? scramble : ""}</p>}
+          below={
+            <>
+              <p className="min-h-5 text-sm text-muted" data-testid="room-phase" data-phase={active ? (counting ? "countdown" : solvePhase) : inLobby ? "lobby" : matchOver ? "finished" : "between"}>
+                {active && !counting && solvePhase === "inspecting" && "Inspecting. Your timer starts on your first turn."}
+                {active && solvePhase === "solving" && "Solving…"}
+                {active && solvePhase === "done" && (submitState === "submitting" ? "Submitting…" : "Waiting for your opponent…")}
+                {submitState === "failed" && "Couldn't submit your solve."}
+                {inLobby && players.length < 2 && "Send the invite link to a friend."}
+                {inLobby && players.length === 2 && (rounds.length ? "Ready up for the next round." : "Both players ready up to start.")}
+              </p>
 
-          <p className="min-h-6 text-center font-mono text-sm text-muted" data-testid="scramble">{active ? scramble : ""}</p>
-          <SolveSurface ref={surface} settings={settings} onPhase={setSolvePhase} onFinish={onFinish} timer="right">
+              {inLobby && (
+                <div className="flex flex-wrap items-center justify-center gap-3">
+                  {room?.host === me && rounds.length === 0 && (
+                    <select
+                      aria-label="Format" value={room?.format} data-testid="format"
+                      onChange={(e) => void setFormat(e.target.value as Format)}
+                      className={select}
+                    >
+                      {(Object.keys(FORMAT_LABEL) as Format[]).map((f) => <option key={f} value={f}>{FORMAT_LABEL[f]}</option>)}
+                    </select>
+                  )}
+                  <button
+                    onClick={toggleReady} disabled={busy || !hydrated || !connected || keyboardBlocked || players.length < 2} data-testid="ready"
+                    className={btn(myReady ? "secondary" : "accent", "lg", "min-w-40")}
+                  >
+                    {myReady ? "Not ready" : "Ready"}
+                  </button>
+                </div>
+              )}
+            </>
+          }
+        >
+          <SolveSurface ref={surface} settings={settings} onPhase={setSolvePhase} onFinish={onFinish}>
             {counting && (
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center" data-testid="countdown">
                 <span className="font-mono text-8xl font-semibold drop-shadow">
@@ -370,36 +404,6 @@ export function RoomClient({ code }: { code: string }) {
               </div>
             )}
           </SolveSurface>
-
-          <p className="min-h-5 text-sm text-muted" data-testid="room-phase" data-phase={active ? (counting ? "countdown" : solvePhase) : inLobby ? "lobby" : matchOver ? "finished" : "between"}>
-            {active && !counting && solvePhase === "inspecting" && "Inspecting. Your timer starts on your first turn."}
-            {active && solvePhase === "solving" && "Solving…"}
-            {active && solvePhase === "done" && (submitState === "submitting" ? "Submitting…" : "Waiting for your opponent…")}
-            {submitState === "failed" && "Couldn't submit your solve."}
-            {inLobby && players.length < 2 && "Send the invite link to a friend."}
-            {inLobby && players.length === 2 && (rounds.length ? "Ready up for the next round." : "Both players ready up to start.")}
-          </p>
-
-          {inLobby && (
-            <div className="flex flex-wrap items-center justify-center gap-3">
-              {room?.host === me && rounds.length === 0 && (
-                <select
-                  aria-label="Format" value={room?.format} data-testid="format"
-                  onChange={(e) => void setFormat(e.target.value as Format)}
-                  className={select}
-                >
-                  {(Object.keys(FORMAT_LABEL) as Format[]).map((f) => <option key={f} value={f}>{FORMAT_LABEL[f]}</option>)}
-                </select>
-              )}
-              <button
-                onClick={toggleReady} disabled={busy || !hydrated || !connected || keyboardBlocked || players.length < 2} data-testid="ready"
-                className={btn(myReady ? "secondary" : "accent", "lg", "min-w-40")}
-              >
-                {myReady ? "Not ready" : "Ready"}
-              </button>
-            </div>
-          )}
-
         </CubeStage>
 
         {!active && last && (

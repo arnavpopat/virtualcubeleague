@@ -1,26 +1,38 @@
 "use client";
 
-// The part of a solve page that must fit the window without scrolling: whatever sits around
-// the cube (scramble, Start button, hints) plus the SolveSurface, which takes the height that's
-// left. Its height runs from where it starts on the page to the bottom of the window; anything
-// after it (session stats, results) is below the fold.
+// The solve screen, the same in every mode (Solo, Ranked, Daily, challenge links, live rooms,
+// trainer): one line of context, the scramble, the cube with the timer under it, then the
+// actions. Each slot has a fixed minimum height, so the cube is the same size everywhere. The
+// stage runs from where it starts on the page to the bottom of the window; SolveSurface takes the
+// height that's left. Anything after the stage (stats, results, leaderboards) is below the fold.
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 
 /** Below this the cube gets too small to use; the page scrolls instead. */
 const MIN_HEIGHT = 360;
 const BOTTOM_GAP = 16;
 
-export function CubeStage({ children, className = "" }: { children: ReactNode; className?: string }) {
+interface Props {
+  /** One line: mode, opponent, attempt number, toggles. */
+  top?: ReactNode;
+  /** The scramble (in the trainer, the algorithm). */
+  scramble?: ReactNode;
+  /** The SolveSurface (timer below). */
+  children: ReactNode;
+  /** Start / Ready / Next, the phase line, hints. */
+  below?: ReactNode;
+}
+
+export function CubeStage({ top, scramble, children, below }: Props) {
   const ref = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
     const el = ref.current!;
     const fit = () => {
-      const top = el.getBoundingClientRect().top + window.scrollY;
-      el.style.height = `${Math.max(MIN_HEIGHT, Math.floor(window.innerHeight - top - BOTTOM_GAP))}px`;
+      const y = el.getBoundingClientRect().top + window.scrollY;
+      el.style.height = `${Math.max(MIN_HEIGHT, Math.floor(window.innerHeight - y - BOTTOM_GAP))}px`;
     };
     fit();
-    // Content above the stage can change height (header wrapping, a row of attempts appearing).
+    // Content above the stage can change height (the site header wrapping).
     const ro = new ResizeObserver(fit);
     ro.observe(document.body);
     window.addEventListener("resize", fit);
@@ -31,8 +43,11 @@ export function CubeStage({ children, className = "" }: { children: ReactNode; c
   }, []);
 
   return (
-    <div ref={ref} data-cube-stage className={`flex h-[calc(100dvh-6rem)] w-full flex-col items-center gap-3 ${className}`}>
+    <div ref={ref} data-cube-stage className="flex h-[calc(100dvh-6rem)] w-full flex-col items-center gap-3">
+      <div className="flex min-h-8 w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-sm text-muted">{top}</div>
+      <div className="flex min-h-6 w-full justify-center">{scramble}</div>
       {children}
+      <div className="flex min-h-28 w-full flex-col items-center gap-2 text-center">{below}</div>
     </div>
   );
 }

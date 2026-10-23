@@ -61,8 +61,9 @@ export default async function DailyKindPage({ params }: { params: Promise<{ kind
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-5 px-4 py-6">
-      {header}
       <DailyPlay
+        header={header}
+        title={DAILY_TITLE[kind]}
         kind={kind}
         event={{ id: event.id, number: event.number }}
         session={!user ? "none" : user.is_anonymous ? "guest" : "account"}
