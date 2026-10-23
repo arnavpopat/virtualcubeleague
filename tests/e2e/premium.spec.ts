@@ -126,6 +126,19 @@ test("cancelling ends Premium (an invoice event for it is handled the same way)"
   await expect(page.getByTestId("supporter-badge")).toHaveCount(0);
 });
 
+test("coming back from Checkout shows Premium at once, with no webhook at all", async () => {
+  // Paid in Stripe, but the webhook never arrives (e.g. nothing forwarding events locally).
+  const sub = await subscribe(customers[0], me.id);
+  expect(new Date((await premiumUntil(me.id))!).getTime()).toBeLessThanOrEqual(Date.now());
+  await page.goto("/premium?checkout=success");
+  await expect(page.getByTestId("premium")).toHaveAttribute("data-state", "premium");
+  expect(new Date((await premiumUntil(me.id))!).getTime()).toBeGreaterThan(Date.now());
+  // Cancelled in the portal and the webhook missed: the next visit catches that too.
+  await stripe.subscriptions.cancel(sub.id);
+  await page.goto("/premium");
+  await expect(page.getByTestId("premium")).toHaveAttribute("data-state", "free");
+});
+
 test("deleting an account cancels its subscription in Stripe first", async ({ browser }) => {
   const b = await player(browser, "b");
   const res = await b.page.request.post("/api/billing/checkout", { data: { plan: "monthly" } });

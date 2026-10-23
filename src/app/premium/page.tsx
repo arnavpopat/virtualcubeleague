@@ -3,6 +3,7 @@ import Link from "next/link";
 import { card } from "@/components/ui";
 import { PLANS, type Plan } from "@/lib/billing/plans";
 import { planPrices, premiumEnabled } from "@/lib/billing/stripe";
+import { syncCustomer } from "@/lib/billing/sync";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { PremiumActions, type PremiumState } from "./PremiumActions";
@@ -34,6 +35,10 @@ export default async function PremiumPage({ searchParams }: { searchParams: Prom
   const enabled = premiumEnabled();
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
+  // Catch up with Stripe first (a payment that just happened, or a missed webhook).
+  if (enabled && user && !user.is_anonymous) {
+    await syncCustomer(createAdminClient(), user.id).catch((e) => console.error("premium sync failed", { user: user.id, error: String(e) }));
+  }
   const { data: profile } = user && !user.is_anonymous
     ? await supabase.from("profiles").select("premium_until").eq("id", user.id).maybeSingle()
     : { data: null };

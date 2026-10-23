@@ -3,6 +3,7 @@ import "server-only";
 import type Stripe from "stripe";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { subscriptionState } from "./events";
+import { stripe } from "./stripe";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
@@ -11,6 +12,18 @@ async function ownerOf(admin: Admin, userId: string | null, customer: string): P
   if (userId) return userId;
   const { data } = await admin.from("billing").select("user_id").eq("stripe_customer_id", customer).maybeSingle();
   return data?.user_id ?? null;
+}
+
+/**
+ * Ask Stripe for a player's latest subscription and store it. /premium does this on every
+ * visit, so coming back from Checkout shows Premium at once, even before (or without) the
+ * webhook. The customer id comes from our billing table, never from the request.
+ */
+export async function syncCustomer(admin: Admin, userId: string): Promise<void> {
+  const { data: billing } = await admin.from("billing").select("stripe_customer_id").eq("user_id", userId).maybeSingle();
+  if (!billing?.stripe_customer_id) return;
+  const { data: subs } = await stripe().subscriptions.list({ customer: billing.stripe_customer_id, status: "all", limit: 1 });
+  if (subs[0]) await syncSubscription(admin, subs[0]);
 }
 
 /** Returns the new premium_until, or null when the subscription isn't ours. */
