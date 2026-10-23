@@ -1463,6 +1463,7 @@ export type Database = {
         }
         Returns: string
       }
+      stats_percentiles: { Args: { p_mode?: string }; Returns: Json }
       take_scrambles: {
         Args: { n: number; p_puzzle: Database["public"]["Enums"]["puzzle_t"] }
         Returns: string[]

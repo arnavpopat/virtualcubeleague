@@ -46,6 +46,12 @@ Clients may `update` only `profiles.username`, `profiles.keymap`, and
 | `daily_my_rank(kind, day?)` | authenticated | `{rank, total}` |
 | `daily_streak(user, kind)` | anyone | consecutive completed days |
 
+### Stats
+
+| RPC | Who | Notes |
+|---|---|---|
+| `stats_percentiles(mode?)` | authenticated | `{solves, best, mean, total}`, each `{rank, of}` among accounts (guests left out) with solves in that mode (all modes when omitted); `best` / `mean` null with only DNFs. Null for a guest or no solves. Counts only, never other players' numbers. Aggregates every solve on each call: cache it (or keep per-player totals) once that gets slow. |
+
 ### Challenge links (docs/SPEC.md § 2.5)
 
 | RPC | Who | Notes |
