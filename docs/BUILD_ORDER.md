@@ -138,6 +138,14 @@ Order agreed: 16 → 14 → 15 → 17 → 11 (free) → 9 → 12 → 10 / 11 (pr
   `/stats/ranked`; `src/lib/stats/` (WCA averages in a Web Worker, ranked bands/margins),
   `TrendChart`. No schema change. Premium part (CFOP breakdown, Move log view) waits on
   Phases 9–10.
+- **Phase 10 — Premium + payments.** Done: migration `20261101000000_premium`
+  (`profiles.premium_until`, `billing`, `solve_analysis`, `has_premium`, `billing_sync`,
+  `analysis_teaser`, `analysis_backlog`, Supporter flag on the leaderboard views,
+  `delete_account` keeps ranked analysis with the placeholder), `tests/db/premium_test.sql`,
+  `tests/e2e/premium.spec.ts` (Stripe sandbox), `src/lib/billing/`, `/premium`,
+  `/api/billing/{checkout,portal}`, `/api/stripe/webhook`, analysis on every submit plus
+  `/api/admin/analysis/backfill`, `SupporterBadge`, age confirmation, privacy/terms updates.
+  Premium stays off in production until live keys are set (`docs/TODO.md`).
 - **Phase 17 — Weekly "Coming soon".** Done: `/weekly` with Notify me
   (`profiles.settings.notify_weekly`; `/admin` shows how many want it), linked from
   `/daily`. Settings writers now merge into `profiles.settings` (`patchProfileSettings`)

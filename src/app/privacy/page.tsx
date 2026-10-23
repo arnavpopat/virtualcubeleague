@@ -18,9 +18,16 @@ export default function PrivacyPage() {
         <li><strong>Account details:</strong> your email address, a password (stored only as a secure hash by our auth provider), and the username you choose.</li>
         <li><strong>If you sign in with Google:</strong> we receive your name, email address, and profile picture from Google. We use only the email address, to identify your account. We don&apos;t access anything else in your Google account.</li>
         <li><strong>Gameplay:</strong> your solves (the scramble, every move with its timestamp, solve time, move count), match results, rating history, and live-room participation.</li>
+        <li><strong>Trainer:</strong> your practice attempts (case, time, moves), which cases you&apos;re learning, and any algorithms you save.</li>
         <li><strong>Settings:</strong> your key bindings, cube colors, and animation speed.</li>
+        <li><strong>Age:</strong> that you confirmed you&apos;re 13 or older when you created your account.</li>
+        <li>
+          <strong>Premium (only if you subscribe):</strong> payments are handled by Stripe. We receive and keep your Stripe
+          customer and subscription IDs, the subscription&apos;s status, and when the paid period ends. We never receive or
+          store your card number.
+        </li>
         <li><strong>Technical data:</strong> our hosting and database providers record standard request logs (such as IP address, browser type, and time of request) for security and to keep the service running.</li>
-        <li><strong>Guest play:</strong> joining a live room as a guest creates an anonymous account with no email or name.</li>
+        <li><strong>Guest play:</strong> playing without an account (a live room, the Daily Scramble, a challenge link) creates an anonymous account with no email or name.</li>
       </ul>
 
       <h2>How we use it</h2>
@@ -28,6 +35,8 @@ export default function PrivacyPage() {
         <li>To run your account, sign you in, and send account emails (confirming your address, resetting your password).</li>
         <li>To run the game: matchmaking, ratings, leaderboards, replays, and your solve history.</li>
         <li>To keep play fair: we analyze move logs and timing to detect cheating, such as macros or computer solvers.</li>
+        <li>To break your solves down into stages (cross, F2L pairs, OLL, PLL), with their times and the cases you got, for your own stats. The detailed breakdown is part of Premium.</li>
+        <li>If you subscribe to Premium: to process the subscription and switch Premium on and off.</li>
         <li>To secure and debug the service.</li>
         <li>If you turn on &quot;Notify me&quot; for the Weekly Comp, we&apos;ll send you one email when it launches.</li>
       </ul>
@@ -36,6 +45,7 @@ export default function PrivacyPage() {
       <h2>What other players can see</h2>
       <ul>
         <li>Your username, rating, win/loss record, best times, rating history, and leaderboard positions are public.</li>
+        <li>While you have Premium, a Supporter badge shows next to your username on your profile, the leaderboards and match results.</li>
         <li>After a ranked match or live round ends, your opponent can see your time and watch a replay of your solve.</li>
         <li>Your email address, your solo practice history, and anti-cheat data are never shown to other players.</li>
         <li>If you share a match result, its public page shows your username, time, result and rating change. Your opponent appears only by their rating, never their name or time.</li>
@@ -71,6 +81,7 @@ export default function PrivacyPage() {
         <li><strong>Vercel</strong>: website hosting.</li>
         <li><strong>Resend</strong>: sending account emails.</li>
         <li><strong>Google</strong>: only if you choose &quot;Continue with Google&quot;.</li>
+        <li><strong>Stripe</strong>: payments and subscriptions, only if you subscribe to Premium. Stripe handles your card details under its own privacy policy.</li>
       </ul>
 
       <h2>Google user data</h2>
@@ -84,21 +95,25 @@ export default function PrivacyPage() {
 
       <h2>How long we keep data</h2>
       <p>
-        We keep your account and gameplay data while your account exists. If you delete your account, we delete your
-        email, password, settings, and solo history. Results of ranked matches you played may be kept in anonymized form
-        so your opponents&apos; histories and ratings stay correct.
+        We keep your account and gameplay data while your account exists. If you delete your account, we first cancel any
+        Premium subscription, then delete your email, password, settings, solo history, trainer data and Daily and
+        challenge results. Results of ranked matches you played may be kept in anonymized form so your opponents&apos;
+        histories and ratings stay correct. Stripe keeps records of past payments as the law requires.
       </p>
 
       <h2>Your choices</h2>
       <ul>
-        <li>You can change your settings and password at any time in Settings.</li>
+        <li>You can change your settings and password at any time in Settings, and delete your account there too.</li>
+        <li>You can cancel Premium at any time from the Premium page (Manage subscription).</li>
         <li>To get a copy of your data, correct it, or delete your account, email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>. We&apos;ll respond within 30 days.</li>
       </ul>
 
       <h2>Children</h2>
       <p>
-        VirtualCubeLeague is not for children under 13, and we don&apos;t knowingly collect their data. If you believe a
-        child under 13 has an account, email us and we&apos;ll delete it.
+        Accounts are for players 13 and older, and we ask you to confirm your age when you create one. Younger players can
+        still play Solo, the trainer and the Daily Scramble as a guest, which stores no email or name. We don&apos;t
+        knowingly collect personal data from children under 13. If you believe a child under 13 has an account, email us
+        and we&apos;ll delete it.
       </p>
 
       <h2>Security</h2>

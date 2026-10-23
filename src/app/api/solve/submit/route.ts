@@ -2,7 +2,8 @@
 // matches, live rounds, daily attempts and challenges. Client-reported times are never trusted.
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { verify } from "@/engine";
+import { type MoveLog, verify } from "@/engine";
+import { saveAnalysis } from "@/lib/analysis/save";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { announceRoundProgress } from "@/lib/live/announce";
 import { dailyOutlier, dailyScramble, dailySummary } from "@/lib/daily/server";
@@ -92,8 +93,11 @@ export async function POST(request: Request) {
   }
   console.info("solve submitted", { participant: p.id, match: p.match_id, daily: p.daily_event_id, dnf, flags });
 
-  const { data: solve } = await admin
-    .from("solves").select("dnf, time_ms, qtm, tps").eq("participant_id", p.id).single();
+  const { data: saved } = await admin
+    .from("solves").select("id, dnf, time_ms, qtm, tps").eq("participant_id", p.id).single();
+  // Every finished solve is analyzed, free or premium (premium unlocks reading it).
+  if (saved && !saved.dnf && !("dnf" in body)) await saveAnalysis(admin, saved.id, user.id, scramble, body.moves as MoveLog);
+  const solve = saved && { dnf: saved.dnf, time_ms: saved.time_ms, qtm: saved.qtm, tps: saved.tps };
   const match = p.match_id ? await matchSummary(admin, p.match_id, user.id) : undefined;
   // Live round: tell the room (player_finished, then round/match results once resolved).
   if (p.room_round_id) await announceRoundProgress(admin, p.room_round_id, user.id);

@@ -71,6 +71,9 @@ test("register form: live username check, validation, and what it sends", async 
   await expect(form.getByTestId("register-error")).toContainText("at least 8");
   await form.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await form.getByLabel("Confirm password").fill(PASSWORD);
+  await form.getByTestId("register").click();
+  await expect(form.getByTestId("register-error")).toContainText("13 and older"); // the age box comes last
+  await form.getByTestId("age-confirm").check();
 
   // Intercept the sign-up call: check the payload, answer like Supabase does when
   // email confirmation is on (no session), without sending an email.
@@ -83,7 +86,7 @@ test("register form: live username check, validation, and what it sends", async 
   });
   await form.getByTestId("register").click();
   await expect(page.getByTestId("register-sent")).toContainText(`new-${run}@vcl-e2e.test`);
-  expect(sent).toMatchObject({ email: `new-${run}@vcl-e2e.test`, password: PASSWORD, data: { username: wanted } });
+  expect(sent).toMatchObject({ email: `new-${run}@vcl-e2e.test`, password: PASSWORD, data: { username: wanted, age_13_plus: true } });
   // Confirmation links land on /auth/confirm (token hash), then your profile.
   expect(new URL(redirectTo).pathname).toBe("/auth/confirm");
   expect(new URL(redirectTo).searchParams.get("next")).toBe("/me");
@@ -124,6 +127,7 @@ test("register: a mail-server failure shows a clear message, not a hang or raw e
   await form.getByLabel("Confirm email").fill(`mail-${run}@vcl-e2e.test`);
   await form.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await form.getByLabel("Confirm password").fill(PASSWORD);
+  await form.getByTestId("age-confirm").check();
   // What Supabase returned when the SMTP port was wrong.
   await page.route("**/auth/v1/signup**", (route) => route.fulfill({ status: 504, body: "upstream request timeout" }));
   await form.getByTestId("register").click();
@@ -231,6 +235,7 @@ test("onboarding: an account without a password gets an optional set-password st
     await page.waitForURL(/\/onboarding\?next=/);
     const username = `pwonb${choice}_${run}`.slice(0, 20);
     await page.getByPlaceholder("username").fill(username);
+    await page.getByTestId("age-confirm").check();
     await page.getByRole("button", { name: "Continue" }).click();
     await page.waitForURL(/\/onboarding\/password\?next=/);
 
@@ -256,6 +261,7 @@ test("onboarding: accounts that already have a password skip the password step",
   await page.waitForURL(/\/onboarding\?next=/);
   const username = `pwhas_${run}`.slice(0, 20);
   await page.getByPlaceholder("username").fill(username);
+  await page.getByTestId("age-confirm").check();
   await page.getByRole("button", { name: "Continue" }).click();
   await page.waitForURL("**/ranked");
 });

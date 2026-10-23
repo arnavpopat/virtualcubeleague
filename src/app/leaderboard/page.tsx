@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SupporterBadge } from "@/components/SupporterBadge";
 import { formatTime } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { pill } from "@/components/ui";
@@ -49,7 +50,7 @@ function TabLink({ href, active, children }: { href: string; active: boolean; ch
 async function AllTime({ me }: { me?: string }) {
   const supabase = await createClient();
   const { data: rows } = await supabase
-    .from("leaderboard_all_time").select("user_id, username, rating, rd, wins, losses, draws, best_single_ms");
+    .from("leaderboard_all_time").select("user_id, username, rating, rd, wins, losses, draws, best_single_ms, supporter");
   if (!rows?.length) return <Empty />;
   return (
     <table className="w-full text-sm tabular-nums" data-testid="leaderboard-all">
@@ -66,7 +67,7 @@ async function AllTime({ me }: { me?: string }) {
         {rows.map((r, i) => (
           <tr key={r.user_id} className={`border-t border-line ${r.user_id === me ? "font-semibold" : ""}`}>
             <td className="py-2 pr-2 text-muted">{i + 1}</td>
-            <td><Link className="font-mono hover:underline" href={`/u/${r.username}`}>{r.username}</Link></td>
+            <td><Link className="font-mono hover:underline" href={`/u/${r.username}`}>{r.username}</Link>{r.supporter && <> <SupporterBadge compact /></>}</td>
             <td className="text-right font-mono">{Math.round(r.rating ?? 0)} <span className="text-muted">±{Math.round(r.rd ?? 0)}</span></td>
             <td className="hidden text-right font-mono sm:table-cell">{r.wins}–{r.losses}–{r.draws}</td>
             <td className="text-right font-mono">{r.best_single_ms != null ? formatTime(r.best_single_ms) : "–"}</td>
@@ -79,7 +80,7 @@ async function AllTime({ me }: { me?: string }) {
 
 async function Weekly({ me }: { me?: string }) {
   const supabase = await createClient();
-  const { data: rows } = await supabase.from("leaderboard_weekly").select("user_id, username, rating, games, gain");
+  const { data: rows } = await supabase.from("leaderboard_weekly").select("user_id, username, rating, games, gain, supporter");
   if (!rows?.length) return <Empty />;
   return (
     <table className="w-full text-sm tabular-nums" data-testid="leaderboard-weekly">
@@ -98,7 +99,7 @@ async function Weekly({ me }: { me?: string }) {
           return (
             <tr key={r.user_id} className={`border-t border-line ${r.user_id === me ? "font-semibold" : ""}`}>
               <td className="py-2 pr-2 text-muted">{i + 1}</td>
-              <td><Link className="font-mono hover:underline" href={`/u/${r.username}`}>{r.username}</Link></td>
+              <td><Link className="font-mono hover:underline" href={`/u/${r.username}`}>{r.username}</Link>{r.supporter && <> <SupporterBadge compact /></>}</td>
               <td className="text-right font-mono">{gain > 0 ? `+${gain}` : gain < 0 ? `−${-gain}` : "±0"}</td>
               <td className="text-right font-mono">{r.games}</td>
               <td className="text-right font-mono">{Math.round(r.rating ?? 0)}</td>
@@ -112,7 +113,7 @@ async function Weekly({ me }: { me?: string }) {
 
 async function Fastest({ me }: { me?: string }) {
   const supabase = await createClient();
-  const { data: rows } = await supabase.from("leaderboard_fastest").select("user_id, username, best_ms, solves");
+  const { data: rows } = await supabase.from("leaderboard_fastest").select("user_id, username, best_ms, solves, supporter");
   if (!rows?.length) return <Empty />;
   return (
     <table className="w-full text-sm tabular-nums" data-testid="leaderboard-fastest">
@@ -128,7 +129,7 @@ async function Fastest({ me }: { me?: string }) {
         {rows.map((r, i) => (
           <tr key={r.user_id} className={`border-t border-line ${r.user_id === me ? "font-semibold" : ""}`}>
             <td className="py-2 pr-2 text-muted">{i + 1}</td>
-            <td><Link className="font-mono hover:underline" href={`/u/${r.username}`}>{r.username}</Link></td>
+            <td><Link className="font-mono hover:underline" href={`/u/${r.username}`}>{r.username}</Link>{r.supporter && <> <SupporterBadge compact /></>}</td>
             <td className="text-right font-mono">{r.best_ms != null ? formatTime(r.best_ms) : "–"}</td>
             <td className="text-right font-mono">{r.solves}</td>
           </tr>

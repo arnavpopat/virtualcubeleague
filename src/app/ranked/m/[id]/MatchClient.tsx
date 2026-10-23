@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { SupporterBadge } from "@/components/SupporterBadge";
 import { CubeStage } from "@/components/CubeStage";
 import { SolveSurface, type SolveSurfaceHandle } from "@/components/SolveSurface";
 import { RatingDelta } from "@/components/RatingDelta";
@@ -234,7 +235,7 @@ export function MatchClient({ myUsername, userId, match, mine, theirs, ghost }: 
           )}
           <div className="grid grid-cols-2 gap-x-10 gap-y-1 font-mono">
             <span className="text-sm text-muted">you</span>
-            <span className="text-sm text-muted">{opponentName ?? "opponent"}</span>
+            <span className="text-sm text-muted">{opponentName ?? "opponent"}{!vsGhost && match.opponent?.supporter && <> <SupporterBadge compact /></>}</span>
             <span className="text-2xl" data-testid="my-time">{showTime(mine)}</span>
             <span className="text-2xl" data-testid="their-time">{showTime(opponentSolve)}</span>
           </div>

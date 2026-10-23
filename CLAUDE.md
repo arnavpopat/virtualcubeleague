@@ -24,6 +24,7 @@ Read these before writing code, in this order:
 - `@supabase/supabase-js` + `@supabase/ssr`
 - three.js for the 3D cube renderer (plain three.js, not react-three-fiber)
 - `cubing` (cubing.js) **server-side only**, for random-state scrambles
+- Stripe (`stripe` SDK, server only) for Premium subscriptions
 - Vitest for unit tests, Playwright for e2e
 - pnpm
 - Deployed on Vercel (app) + Supabase (backend)
@@ -52,6 +53,11 @@ Read these before writing code, in this order:
 - Do not use the word "Rubik's" anywhere in UI or marketing copy. Use "cube".
 - Share pages and preview images name **only the sharer**: a ranked opponent
   appears as a rating, other players not at all. They never show a scramble.
+- **Premium gating is server-side** (RLS + `has_premium()`), never by hiding
+  things in the client. Nothing that affects competition (rating, matchmaking,
+  inspection, solve rules) is ever premium. `premium_until` is set only by the
+  Stripe webhook (`billing_sync`). Stripe keys: sandbox (`sk_test_`) locally and
+  on previews; live keys only in Vercel Production, never in files or chat.
 - Private (link) matches, Daily events and challenge links are **unrated**. Only matchmade Async
   Ranked (including ghost matches) affects rating.
 
@@ -69,6 +75,9 @@ pnpm test:db          # schema tests on a THROWAWAY plain Postgres (PG* env vars
                       # also fails if schema.sql and supabase/migrations/ describe different schemas
 supabase db push      # apply new migrations to the linked hosted project
 pnpm gen:types        # supabase gen types typescript --linked > src/lib/database.types.ts
+pnpm stripe:setup     # Premium product, prices, portal config in the Stripe sandbox (idempotent)
+pnpm analysis:backfill  # analyze solves that have no solve_analysis (local dev server)
+pnpm demo:players     # dev DB only: 20 demo players (--remove deletes them)
 ```
 
 Supabase has two **hosted** projects (no local Docker):

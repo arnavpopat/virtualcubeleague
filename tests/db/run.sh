@@ -25,7 +25,7 @@ $(head -40 /tmp/vcl_schema_drift.diff)"
 fi
 
 out=$( { echo "$parity"
-         for t in security_test.sql ghost_test.sql daily_test.sql challenge_test.sql trainer_test.sql stats_test.sql; do psql -X -d vcl_test -f "$t" 2>&1; done
+         for t in security_test.sql ghost_test.sql daily_test.sql challenge_test.sql trainer_test.sql stats_test.sql premium_test.sql; do psql -X -d vcl_test -f "$t" 2>&1; done
          bash concurrency_test.sh 2>&1; } )
 echo "$out" | grep -E 'PASS|FAIL|ERROR|error:|^[<>] ' | sed -E 's/^psql:[^:]*:[0-9]+: //; s/^NOTICE:  //'
 if echo "$out" | grep -qE 'FAIL|ERROR|error:'; then echo "❌ failures"; exit 1; fi

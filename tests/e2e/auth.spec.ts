@@ -37,6 +37,9 @@ test("sign in, claim a username, save a solo solve, see it on the profile", asyn
   await expect(page).toHaveURL(/\/onboarding\?next=%2Fsolo$/);
   await page.getByPlaceholder("username").fill(username);
   await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByTestId("username-error")).toContainText("13 and older"); // accounts are 13+
+  await page.getByTestId("age-confirm").check();
+  await page.getByRole("button", { name: "Continue" }).click();
   // The server action's first run compiles on the dev server; allow for a cold start under load.
   await expect(page).toHaveURL(/\/solo$/, { timeout: 30_000 });
   await expect(page.getByTestId("me")).toHaveText(username);
@@ -45,6 +48,7 @@ test("sign in, claim a username, save a solo solve, see it on the profile", asyn
   const other = await browser.newPage();
   await signIn(other, "b");
   await other.getByPlaceholder("username").fill(username.toUpperCase());
+  await other.getByTestId("age-confirm").check();
   await other.getByRole("button", { name: "Continue" }).click();
   await expect(other.getByTestId("username-error")).toHaveText("That username is taken.");
   await other.close();

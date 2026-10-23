@@ -3,6 +3,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { verify } from "@/engine";
+import { saveAnalysis } from "@/lib/analysis/save";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { verifyScrambleToken } from "@/lib/solo/token";
@@ -51,5 +52,6 @@ export async function POST(request: Request) {
     console.error("solo_submit failed", { user: user.id, error: error.message });
     return NextResponse.json({ error: "could not save" }, { status: 500 });
   }
+  await saveAnalysis(admin, id, user.id, scramble, moves);
   return NextResponse.json({ solve: { id, time_ms: result.time_ms, qtm: result.qtm, tps: result.tps } });
 }

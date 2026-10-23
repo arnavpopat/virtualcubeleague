@@ -14,6 +14,62 @@ export type Database = {
   }
   public: {
     Tables: {
+      billing: {
+        Row: {
+          current_period_end: string | null
+          status: string | null
+          stripe_customer_id: string | null
+          stripe_subscription_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          current_period_end?: string | null
+          status?: string | null
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          current_period_end?: string | null
+          status?: string | null
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "billing_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "leaderboard_all_time"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "billing_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "leaderboard_fastest"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "billing_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "leaderboard_weekly"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "billing_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       challenges: {
         Row: {
           code: string
@@ -466,6 +522,7 @@ export type Database = {
           is_guest: boolean
           keymap: Json | null
           losses: number
+          premium_until: string | null
           rating: number
           rating_updated_at: string | null
           rd: number
@@ -483,6 +540,7 @@ export type Database = {
           is_guest?: boolean
           keymap?: Json | null
           losses?: number
+          premium_until?: string | null
           rating?: number
           rating_updated_at?: string | null
           rd?: number
@@ -500,6 +558,7 @@ export type Database = {
           is_guest?: boolean
           keymap?: Json | null
           losses?: number
+          premium_until?: string | null
           rating?: number
           rating_updated_at?: string | null
           rd?: number
@@ -804,6 +863,87 @@ export type Database = {
         }
         Relationships: []
       }
+      solve_analysis: {
+        Row: {
+          created_at: string
+          cross_face: number | null
+          cross_ms: number | null
+          f2l_ms: number | null
+          method: string
+          oll_case: string | null
+          oll_ms: number | null
+          pll_case: string | null
+          pll_ms: number | null
+          solve_id: string
+          stages: Json
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          cross_face?: number | null
+          cross_ms?: number | null
+          f2l_ms?: number | null
+          method: string
+          oll_case?: string | null
+          oll_ms?: number | null
+          pll_case?: string | null
+          pll_ms?: number | null
+          solve_id: string
+          stages?: Json
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          cross_face?: number | null
+          cross_ms?: number | null
+          f2l_ms?: number | null
+          method?: string
+          oll_case?: string | null
+          oll_ms?: number | null
+          pll_case?: string | null
+          pll_ms?: number | null
+          solve_id?: string
+          stages?: Json
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "solve_analysis_solve_id_fkey"
+            columns: ["solve_id"]
+            isOneToOne: true
+            referencedRelation: "solves"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "solve_analysis_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "leaderboard_all_time"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "solve_analysis_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "leaderboard_fastest"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "solve_analysis_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "leaderboard_weekly"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "solve_analysis_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       solves: {
         Row: {
           attempt_idx: number | null
@@ -1081,6 +1221,7 @@ export type Database = {
           losses: number | null
           rating: number | null
           rd: number | null
+          supporter: boolean | null
           user_id: string | null
           username: string | null
           wins: number | null
@@ -1091,6 +1232,7 @@ export type Database = {
         Row: {
           best_ms: number | null
           solves: number | null
+          supporter: boolean | null
           user_id: string | null
           username: string | null
         }
@@ -1102,6 +1244,7 @@ export type Database = {
           games: number | null
           rating: number | null
           rd: number | null
+          supporter: boolean | null
           user_id: string | null
           username: string | null
         }
@@ -1265,6 +1408,32 @@ export type Database = {
       }
     }
     Functions: {
+      analysis_backlog: {
+        Args: { p_limit: number }
+        Returns: {
+          id: string
+          moves: Json
+          scramble: string
+          user_id: string
+        }[]
+      }
+      analysis_teaser: {
+        Args: never
+        Returns: {
+          analyzed_solves: number
+          premium: boolean
+        }[]
+      }
+      billing_sync: {
+        Args: {
+          p_customer: string
+          p_period_end: string
+          p_status: string
+          p_subscription: string
+          p_user: string
+        }
+        Returns: string
+      }
       can_see_challenge: { Args: { p_challenge: string }; Returns: boolean }
       challenge_create: { Args: { p_solve: string }; Returns: string }
       challenge_info: {
@@ -1377,6 +1546,7 @@ export type Database = {
         Returns: Record<string, unknown>
       }
       has_password: { Args: never; Returns: boolean }
+      has_premium: { Args: { p_user: string }; Returns: boolean }
       housekeeping: { Args: never; Returns: undefined }
       is_room_member: { Args: { p_room: string }; Returns: boolean }
       is_room_member_code: { Args: { p_code: string }; Returns: boolean }

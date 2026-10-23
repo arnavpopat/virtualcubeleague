@@ -81,9 +81,10 @@ test("a guest upgrades to a real account and keeps the same account (id, history
     guestId = JSON.parse(Buffer.from(jwt.split(".")[1], "base64url").toString()).sub;
     await route.fulfill({ json: { id: guestId, aud: "authenticated", role: "authenticated", is_anonymous: true, new_email: email } });
   });
+  await form.getByTestId("age-confirm").check();
   await form.getByTestId("register").click();
   await expect(page.getByTestId("register-sent")).toContainText("still playing as a guest");
-  expect(sent).toMatchObject({ email, password: PASSWORD, data: { username } });
+  expect(sent).toMatchObject({ email, password: PASSWORD, data: { username, age_13_plus: true } });
   created.push(guestId);
 
   // What clicking the emailed link does: the email is confirmed and the account stops being

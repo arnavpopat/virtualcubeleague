@@ -180,9 +180,11 @@ Worker. Signed-in players and guests with solves; logged out sees a sign-in prom
 - **Averages, WCA definitions:** aoN drops ~5% from each end (at least 1: ao5/ao12 drop 1,
   ao50 3, ao100 5, ao1000 50) and means the rest; more DNFs than the trimmed count is a DNF.
   moN (mo3) is a plain mean; any DNF is a DNF.
-- `/stats`: solves (and DNFs), mean, standard deviation, total time solving; personal bests
-  (current and best) for single, mo3, ao5, ao12, ao50, ao100, ao1000; the trend of rolling
-  ao5 / ao12 / ao100 over solve number; PB history (every new best single, ao5, ao12, ao100).
+- `/stats`: solves (and DNFs), fastest solve, mean and time solving, each with where you
+  stand among all accounts with solves in that mode ("Top 12% · #3 of 25"; guests left out,
+  hidden when you're the only one; `stats_percentiles`); personal bests (best and when) for
+  single, mo3, ao5, ao12, ao50, ao100, ao1000; the trend of rolling ao5 / ao12 / ao100 over
+  solve number; PB history (every new best single, ao5, ao12, ao100).
 - `/stats/history`: every solve, filter by mode, date range and DNFs, sort by date or time,
   100 per page, CSV export (date, mode, time, DNF, moves, TPS, scramble, id).
 - `/stats/solve/[id]`: one solve with its replay (RLS decides who may see it), and
@@ -191,8 +193,8 @@ Worker. Signed-in players and guests with solves; logged out sees a sign-in prom
   opponent's rating relative to yours (5 bands, draws count half); how your time compared
   with your opponent's in matches you both finished (1-second buckets; DNFs counted apart).
   Ghost results count, against the ghost's rating and time.
-- The CFOP breakdown and Move log view are premium and come with the analysis engine
-  (Phases 9–11 premium).
+- The CFOP breakdown and Move log view are premium (§ 2.8; Phase 11 premium part). Every
+  finished solve is already analyzed on submit.
 
 ### 2.7 Trainer
 Practice one part of the solve. **Trainer solves never touch rating and never count as solo
@@ -206,16 +208,38 @@ attempts, learning status and their own algorithms.
   a random U turn + setup + random U turn (F2L also a random y turn, so the pair shows up in any
   slot). The timer starts on the first turn, no inspection by default (15s toggle). Done when
   the case is solved (checked by colors, so turning the cube is fine). Then time, moves (QTM)
-  and the algorithm (your own if you've saved one); auto-advance or Space; "Give up" records a
-  miss. "Show alg" while solving is a toggle.
+  and the algorithm (your own if you've saved one); auto-advance or Space. Esc puts the same
+  case back as it started (nothing recorded), during a case or after one to retry it. "Show
+  alg" while solving is a toggle. On the case grid you pick cases one by one or Select all
+  (what the filter shows); with none picked, the drill uses every case shown.
 - **Per case:** attempts, best, average of the last 12, learning status (not started / learning
   / learned; filter by it), and your own algorithm, which the server only saves if it solves the
   case. Tiles are tinted by your average time (one hue, fast to slow; the numbers are shown too).
 - **Cross trainer:** white on the bottom, or color neutral (any cross; shows which color was
   best). Your moves (half-turn metric, keyboard quarter turns merged) against the optimal cross
   from the engine, and the optimal solution. Inspection on by default.
-- Not yet (premium, Phase 10): smart mode (weighted toward weak cases), per-case history
-  charts, "seen in N of your real solves".
+- Not yet (premium): smart mode (weighted toward weak cases), per-case history charts, "seen
+  in N of your real solves".
+
+### 2.8 Premium
+An optional subscription: **$2.99/month or $19.99/year** (Stripe Checkout; prices live in
+Stripe by lookup key, `pnpm stripe:setup`). **Nothing that affects competition is ever
+premium** (rating, matchmaking, inspection, solve rules), and a player's own solves, times,
+stats and replays stay free.
+- Premium gates *analysis*, server-side: `solve_analysis` is readable only while
+  `has_premium()` (RLS), never sent to free clients. Every finished solve is analyzed on
+  submit (`src/engine/analysis.ts`), free or premium, so upgrading unlocks the whole history.
+  Free players get counts only (`analysis_teaser`).
+- Today: the **Supporter badge** (profile, leaderboards, match results). Coming: the CFOP
+  breakdown and Move log view (Phase 11 premium), smart trainer mode (Phase 12 premium).
+- `profiles.premium_until` = end of the paid period + 3 days' grace, set only by the Stripe
+  webhook (`billing_sync`). Cancelling keeps Premium until the period ends; a canceled,
+  unpaid or never-paid subscription ends it. Accounts only (not guests); deleting an
+  account cancels its subscription in Stripe first.
+- Switched on only where `STRIPE_SECRET_KEY` is set (sandbox keys locally and on previews;
+  live keys in production once payments launch). Without it `/premium` says "coming soon".
+- `/premium`: plans, Subscribe (Checkout) or Manage subscription (Customer Portal), what you
+  get, FAQ, and "18+ or a parent's permission" before paying.
 
 ## 3. Solving rules (all modes)
 
@@ -271,6 +295,10 @@ The async format makes cheating easy if unchecked. Minimum at launch:
   deleted. The username chosen at registration
   travels in sign-up metadata and the new-user trigger saves it; if it was
   taken meanwhile, the account is created without one and `/onboarding` asks.
+- **Accounts are for 13 and older:** the Register form (also the guest upgrade) and the
+  username step for new Google accounts have an "I am 13 or older" box; the confirmation is
+  kept in the user metadata (`age_13_plus`). Younger players can play Solo, the trainer and
+  the Daily Scramble as guests (no email or name stored).
 - Username: 3–20 chars, unique, case-insensitive.
 - Profile page: rating, RD (shown as "±"), record (W/L/D), best single, avg
   TPS, last 20 matches, rating graph.
@@ -305,6 +333,7 @@ The async format makes cheating easy if unchecked. Minimum at launch:
 | `/u/[username]` | Profile |
 | `/leaderboard` | Leaderboard |
 | `/settings` | Keymap, cube colors, animation speed |
+| `/premium` | Premium plans, subscribe / manage |
 | `/admin` | Flagged solves (role-gated) |
 
 ## 7. Non-goals for v1

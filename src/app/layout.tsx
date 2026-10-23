@@ -5,6 +5,7 @@ import { Logo } from "@/components/icons";
 import { NavLinks } from "@/components/NavLinks";
 import { ResultToasts } from "@/components/ResultToasts";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { premiumEnabled } from "@/lib/billing/stripe";
 import { THEME_BOOT } from "@/lib/themeBoot";
 import { UserMenu } from "@/components/UserMenu";
 import "./globals.css";
@@ -52,6 +53,7 @@ export default function RootLayout({
         <main>{children}</main>
         <footer className="mx-auto mt-16 flex max-w-6xl items-center gap-5 border-t border-line px-4 py-8 text-xs text-muted">
           <span>© VirtualCubeLeague</span>
+          {premiumEnabled() && <Link href="/premium" className="hover:text-fg">Premium</Link>}
           <Link href="/privacy" className="hover:text-fg">Privacy</Link>
           <Link href="/terms" className="hover:text-fg">Terms</Link>
         </footer>

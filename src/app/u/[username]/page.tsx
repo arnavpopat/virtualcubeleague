@@ -1,3 +1,4 @@
+import { SupporterBadge, isSupporter } from "@/components/SupporterBadge";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
@@ -22,7 +23,7 @@ export default async function ProfilePage({ params }: { params: Params }) {
   // Usernames are unique case-insensitively; "_" is a LIKE wildcard, so escape it.
   const { data: profile } = await supabase
     .from("profiles")
-    .select("id, username, rating, rd, rating_updated_at, wins, losses, draws, best_single_ms, created_at")
+    .select("id, username, rating, rd, rating_updated_at, wins, losses, draws, best_single_ms, created_at, premium_until")
     .ilike("username", username.replace(/_/g, "\\_"))
     .maybeSingle();
   if (!profile?.username) notFound();
@@ -71,7 +72,10 @@ export default async function ProfilePage({ params }: { params: Params }) {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-10 px-4 py-10">
       <header className="flex flex-col gap-2">
-        <h1 className="font-mono text-3xl" data-testid="profile-name">{profile.username}</h1>
+        <h1 className="flex items-center gap-3 font-mono text-3xl">
+          <span data-testid="profile-name">{profile.username}</span>
+          {isSupporter(profile.premium_until) && <SupporterBadge />}
+        </h1>
         <p className="text-sm text-muted">Joined {new Date(profile.created_at).toLocaleDateString()}</p>
       </header>
 

@@ -52,6 +52,19 @@ Clients may `update` only `profiles.username`, `profiles.keymap`, and
 |---|---|---|
 | `stats_percentiles(mode?)` | authenticated | `{solves, best, mean, total}`, each `{rank, of}` among accounts (guests left out) with solves in that mode (all modes when omitted); `best` / `mean` null with only DNFs. Null for a guest or no solves. Counts only, never other players' numbers. Aggregates every solve on each call: cache it (or keep per-player totals) once that gets slow. |
 
+### Premium (docs/SPEC.md § 2.8)
+
+| RPC | Who | Notes |
+|---|---|---|
+| `analysis_teaser()` | authenticated | `{analyzed_solves, premium}`: counts only, never analysis values |
+| `has_premium(user)` | anon, authenticated | `premium_until > now()`; used inside RLS |
+| select `solve_analysis` | premium (RLS) | own, plus any solve whose row you can read (resolved opponents', challenge, daily) |
+| `billing_sync(user, customer, subscription, status, period_end)` | service role | the webhook: stores the subscription, sets `premium_until` (period end + 3 days while `active` / `trialing` / `past_due`, else now) |
+| `analysis_backlog(limit)` | service role | finished solves with a move log and no analysis, oldest first |
+
+`billing` is server-only. `profiles.premium_until` is readable by everyone (Supporter badge) and
+never client-writable; the leaderboard views carry `supporter`.
+
 ### Challenge links (docs/SPEC.md § 2.5)
 
 | RPC | Who | Notes |
@@ -149,12 +162,15 @@ shown only when the provider is enabled per `/auth/v1/settings`). RPC
 - `POST /auth/signout`.
 - `/reset-password`: set a new password after a reset link (needs the session it created).
 - `POST /api/account/delete { confirm }`: `confirm` must equal the username (or
-  email if none). Calls `delete_account(p_user)` (service role): one transaction
+  email if none). First cancels an active Premium subscription in Stripe (502, and
+  nothing deleted, if that fails). Then calls `delete_account(p_user)` (service role): one transaction
   that cancels unfinished matches, credits finished ranked matches / resolved
   live rounds to the placeholder profile `00000000-…`, deletes the rest and the
-  `auth.users` row. Then signs the browser out.
+  `auth.users` row (billing, trainer data and the analysis of deleted solves go with
+  it; the analysis of credited ranked solves stays with the placeholder). Then signs the
+  browser out.
 - Guest upgrade: `/login` with an anonymous session runs
-  `auth.updateUser({ email, password, data: { username } })` instead of
+  `auth.updateUser({ email, password, data: { username, age_13_plus } })` instead of
   `signUp`; `claimPendingUsername` applies the username after confirmation.
 Both sign-in routes send users without a username to `/onboarding`. `next` is
 restricted to same-site paths (`src/lib/redirect.ts`).
@@ -187,6 +203,28 @@ Tops up the ranked scramble pool with cubing.js random-state scrambles, only
 while fewer than `below` (default 500) are unused. Callers: an admin session
 (`profiles.is_admin`) or `Authorization: Bearer <service role key>` (cron).
 CLI equivalent: `pnpm scrambles:refill [target]`.
+
+### `POST /api/billing/checkout`  `{ plan: "monthly" | "yearly" }`
+Accounts only (403 for guests), 409 while premium, 503 where Stripe isn't configured. Creates
+the player's Stripe customer on first use (`billing.stripe_customer_id`) and a Checkout
+Session (subscription; `client_reference_id` and `subscription_data.metadata.user_id` = the
+player). Returns `{ url }`.
+
+### `POST /api/billing/portal`
+`{ url }` of a Customer Portal session (cancel at period end, switch plan, card, invoices) for
+a player with a Stripe customer; 404 otherwise.
+
+### `POST /api/stripe/webhook`
+Stripe only: the `stripe-signature` header is verified against `STRIPE_WEBHOOK_SECRET` (400
+if it fails). For `checkout.session.completed`, `customer.subscription.*`, `invoice.paid` and
+`invoice.payment_failed` it fetches the subscription from Stripe and calls `billing_sync`, so
+late or out-of-order events can't leave premium wrong. Other events: `{ ignored }`.
+
+### `POST /api/admin/analysis/backfill`  `{ limit?: 1–2000 }`
+Admins, or the service role key as a Bearer token. Analyzes up to `limit` solves from
+`analysis_backlog`; returns `{ analyzed, cfop, more }` (call again while `more`;
+`scripts/backfill-analysis.mjs`). Submits analyze every finished solve themselves; this
+catches older solves and failed inserts.
 
 ### `POST /api/trainer/alg`  `{ set, case_id, alg }`
 Signed in (guests too). Saves the player's own algorithm for an F2L / OLL / PLL case only if

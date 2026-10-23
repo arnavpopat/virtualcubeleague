@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { goAfterSignIn } from "@/lib/afterSignIn";
+import { AGE_PROBLEM } from "@/lib/age";
 import { confirmEmailRedirect } from "@/lib/emailLinks";
 import { MIN_PASSWORD, passwordProblem } from "@/lib/password";
 import { createClient } from "@/lib/supabase/client";
@@ -10,11 +11,14 @@ import { USERNAME_HINT, USERNAME_RE } from "@/lib/username";
 import { useHydrated } from "@/lib/useHydrated";
 import { btn, input, notice } from "@/components/ui";
 
-
 /**
  * Username, email ×2, password ×2. The username rides along in the sign-up's user
  * metadata; the database's new-user trigger saves it (or leaves it empty if it was
  * taken in the meantime, and /onboarding asks).
+ *
+ * Accounts are for 13 and older (new_docs/SPEC_2.md § 4.5): the box must be ticked, and the
+ * confirmation is kept in the user metadata (age_13_plus). Younger players can still play as
+ * guests.
  *
  * For a guest (anonymous session) it *upgrades* the current account instead, so the
  * guest's id and match history carry over: email + password are set now, the email is
@@ -34,6 +38,7 @@ export function RegisterForm({ next, confirmEmail, upgradeGuest = false }: { nex
   const [error, setError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [slow, setSlow] = useState(false);
+  const [over13, setOver13] = useState(false);
 
   // Live availability check (debounced).
   useEffect(() => {
@@ -60,12 +65,16 @@ export function RegisterForm({ next, confirmEmail, upgradeGuest = false }: { nex
       setError(problem);
       return;
     }
+    if (!over13) {
+      setError(AGE_PROBLEM);
+      return;
+    }
     setBusy(true);
     // Sign-up waits for the confirmation email to be handed to the mail server; say so if that's slow.
     const slowTimer = setTimeout(() => setSlow(true), 8000);
     if (upgradeGuest) {
       const { error: upErr } = await createClient().auth.updateUser(
-        { email: email.trim(), password, data: { username } },
+        { email: email.trim(), password, data: { username, age_13_plus: true } },
         { emailRedirectTo: confirmEmailRedirect() },
       );
       clearTimeout(slowTimer);
@@ -87,7 +96,7 @@ export function RegisterForm({ next, confirmEmail, upgradeGuest = false }: { nex
       email: email.trim(),
       password,
       options: {
-        data: { username },
+        data: { username, age_13_plus: true },
         emailRedirectTo: confirmEmailRedirect(),
       },
     });
@@ -151,6 +160,10 @@ export function RegisterForm({ next, confirmEmail, upgradeGuest = false }: { nex
       <input type="password" autoComplete="new-password" placeholder="Confirm password" aria-label="Confirm password"
         value={password2} onChange={(e) => setPassword2(e.target.value)} className={input} />
       {pwProblem && (touched || password2) && <p className="text-xs text-danger">{pwProblem}</p>}
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={over13} onChange={(e) => setOver13(e.target.checked)} data-testid="age-confirm" className="h-4 w-4 accent-[var(--accent)]" />
+        I am 13 or older
+      </label>
       <button
         type="submit" disabled={busy || !hydrated} data-testid="register"
         className={btn("accent", "lg")}

@@ -1,5 +1,6 @@
 // Server-side reads for the ranked pages, as the signed-in user (RLS applies).
 import "server-only";
+import { isSupporter } from "@/components/SupporterBadge";
 import type { createClient } from "@/lib/supabase/server";
 
 type Server = Awaited<ReturnType<typeof createClient>>;
@@ -18,7 +19,7 @@ export interface MatchRow {
   my_participant_id: string | null;
   my_started_at: string | null;
   my_finished_at: string | null;
-  opponent: { id: string; username: string | null } | null;
+  opponent: { id: string; username: string | null; supporter: boolean } | null;
   /** Rating change for me, once resolved. */
   delta: { before: number; after: number } | null;
   /** My rated outcome (rating_history). A loss to a ghost has no winner, so use this, not winner. */
@@ -64,7 +65,7 @@ async function attach(supabase: Server, userId: string, rows: Base[]): Promise<M
   ]);
   const oppIds = rows.map((r) => (r.player_a === userId ? r.player_b : r.player_a));
   const ids = [...new Set([...oppIds, ...(ghosts ?? []).map((g) => g.user_id)].filter(Boolean))] as string[];
-  const { data: profiles } = ids.length ? await supabase.from("profiles").select("id, username").in("id", ids) : { data: [] };
+  const { data: profiles } = ids.length ? await supabase.from("profiles").select("id, username, premium_until").in("id", ids) : { data: [] };
   const nameOf = (id: string) => (id === DELETED_PLAYER ? "deleted player" : (profiles?.find((p) => p.id === id)?.username ?? null));
   return rows.map((r) => {
     const oppId = r.player_a === userId ? r.player_b : r.player_a;
@@ -72,7 +73,7 @@ async function attach(supabase: Server, userId: string, rows: Base[]): Promise<M
     const g = r.player_a === userId ? ghosts?.find((x) => x.id === r.ghost_solve_id) : undefined;
     return {
       ...r,
-      opponent: oppId ? { id: oppId, username: nameOf(oppId) } : null,
+      opponent: oppId ? { id: oppId, username: nameOf(oppId), supporter: isSupporter(profiles?.find((p) => p.id === oppId)?.premium_until) } : null,
       delta: h ? { before: h.rating_before, after: h.rating_after } : null,
       outcome: (h?.outcome as MatchRow["outcome"]) ?? null,
       ghost: g ? { user_id: g.user_id, username: nameOf(g.user_id) ?? "a player" } : null,
