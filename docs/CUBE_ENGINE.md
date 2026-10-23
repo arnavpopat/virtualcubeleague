@@ -285,3 +285,43 @@ the two agree.
   16.7ms and the wait for vsync dominates; a strict 16ms limit measured 15.7–16.1ms
   across runs, i.e. flaky at the physical limit). Chromium, headless GPU flags.
 - Engine microbenchmark in Vitest: 1M `applyInPlace` calls < 200ms in Node.
+
+## 10. Analysis, recognition and the cross solver (Phase 9)
+
+Pure engine modules (no DOM, no outside imports), imported directly
+(`@/engine/analysis`, `@/engine/recognize`, `@/engine/crossSolver`), not through
+`@/engine`, so the solve surface doesn't load case data it doesn't need.
+
+- **`pieces.ts`:** the 8 corners and 12 edges as sticker groups (from
+  `STICKER_POSITIONS`); `pieceSolved` compares each sticker with its face's center,
+  so every check works in any orientation. Cross, F2L slots, a uniform face, and the
+  24 whole-cube orientations (`orient(state, upColor, frontColor?)`).
+- **`crossSolver.ts`:** optimal cross by breadth-first search over the 4 cross edges'
+  sticker positions (190,080 states, one table per color, built on first use, a few
+  ms). Face turns, half-turn metric, at most 8 moves. Verified against the published
+  depth distribution 1 / 15 / 158 / 1394 / 9809 / 46381 / 97254 / 34966 / 102.
+  `bestCross` is color neutral. Expects centers at home (a scrambled cube).
+- **`cases/`:** `oll.ts` (57), `pll.ts` (21), `f2l.ts` (41, front-right slot, cross on
+  D). Each case: `id`, `name`, `group`, `algs`, optional `setup` (default: the inverse
+  of `algs[0]`). F2L 29, 40 and 41 were found by computer search (shortest in
+  <R, U, F>); within an F2L group the order may differ from other sites.
+  `cases/verify.ts`: what a start state and a solved state are for each set, and
+  `algSolvesCase` (the check for a player's own algorithm).
+- **`recognize.ts`:** fingerprints normalized over the 4 AUFs: OLL = which last-layer
+  stickers show the top color; PLL = the side colors around the top, relabeled by
+  first appearance (so pre-AUF, post-AUF and color scheme don't matter); F2L = where
+  the pair's 5 stickers are. The fingerprint → id tables are generated from the case
+  files. `recognizeOll/Pll(state, topColor)` (`skip` when there's nothing to do),
+  `recognizeF2l(state, crossColor, [sideColor, sideColor])`.
+- **`analysis.ts`:** `analyze(scramble, log)` replays the log and records the first
+  move at which the cross (first face to complete; its color is then fixed), 1-4
+  solved slots, the opposite face uniform (OLL) and the solve (PLL) are done. Per
+  stage: end time, duration, QTM, TPS, and the recognition pause (previous stage's end
+  to this stage's first move). Skips are zero-move stages with case `skip`.
+  `method: "other"` when the log doesn't solve the cube or no cross is complete
+  before half the turns.
+- **Tests:** `tests/engine/cases.test.ts` verifies every case (setup is a start
+  state, every algorithm solves it after some AUF, recognized under every AUF, 57/21/41
+  distinct fingerprints) plus known group facts; `analysis.test.ts` uses scripted
+  solves built backwards so each split is exact; `crossSolver.test.ts` checks the
+  distribution and brute-force optimal lengths.
