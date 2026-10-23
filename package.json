@@ -16,6 +16,7 @@
     "test:coverage": "VITEST_COVERAGE=1 vitest run --coverage",
     "gen:fixtures": "node scripts/gen-engine-fixtures.mjs",
     "scrambles:refill": "node --env-file=.env.local scripts/refill-scrambles.mjs",
+    "demo:players": "node --env-file=.env.local scripts/demo-players.mjs",
     "build:check": "NEXT_DIST_DIR=.next-build next build"
   },
   "dependencies": {
