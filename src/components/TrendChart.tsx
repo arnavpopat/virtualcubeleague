@@ -8,6 +8,7 @@
 import { useId, useMemo, useRef, useState } from "react";
 import type { Avg } from "@/lib/stats/averages";
 import { formatTime } from "@/lib/format";
+import { ticks } from "@/lib/stats/ticks";
 
 export interface TrendSeries {
   label: string;
@@ -21,16 +22,6 @@ const PAD = { top: 16, right: 64, bottom: 26, left: 52 };
 const MAX_POINTS = 600;
 const COLORS = ["var(--series-1)", "var(--series-2)", "var(--series-3)"];
 const num = (v: Avg): number | null => (typeof v === "number" ? v : null);
-
-function ticks(min: number, max: number): number[] {
-  const span = Math.max(max - min, 1);
-  const raw = span / 4;
-  const mag = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) ?? 10 * mag;
-  const out: number[] = [];
-  for (let v = Math.floor(min / step) * step; v <= max + 1e-9; v += step) out.push(v);
-  return out;
-}
 
 export function TrendChart({ series, title }: { series: TrendSeries[]; title: string }) {
   const [hover, setHover] = useState<number | null>(null);
