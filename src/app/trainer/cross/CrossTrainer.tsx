@@ -10,6 +10,7 @@ import { type Face, applyScramble } from "@/engine";
 import { type CrossSolution, bestCross, optimalCross } from "@/engine/crossSolver";
 import { FACES, crossSolved } from "@/engine/pieces";
 import { formatTime } from "@/lib/format";
+import { averageOf } from "@/lib/solo/stats";
 import { randomMoveScramble } from "@/lib/solo/scramble";
 import type { SolvePhase, SolveResult } from "@/lib/solve/session";
 import { CROSS_COLOR, crossDone, htmCount } from "@/lib/trainer/sets";
@@ -64,7 +65,7 @@ export function CrossTrainer({ userId }: { userId: string | null }) {
     const moves = htmCount(r.log.map((e) => e.m));
     const res = { timeMs: r.client_time_ms, moves, optimal };
     setResult(res);
-    setHistory((h) => [res, ...h].slice(0, 30));
+    setHistory((h) => [res, ...h].slice(0, 100));
     void recordAttempt(userId, {
       case_set: "cross", case_id: opts.current.neutral ? "neutral" : COLOR_NAMES[CROSS_COLOR],
       time_ms: res.timeMs, moves, success: true, optimal: optimal.length,
@@ -114,19 +115,46 @@ export function CrossTrainer({ userId }: { userId: string | null }) {
           {neutral ? "Solve any one cross." : "Solve the white cross."} {inspect ? "15 seconds to plan; the timer starts on your first turn." : "The timer starts on your first turn."}
         </p>
       )}
-      {history.length > 1 && (
-        <section className="w-full max-w-md">
-          <h2 className="mb-1 text-sm text-muted">This session</h2>
-          <ol className="text-sm tabular-nums">
-            {history.map((h, i) => (
-              <li key={i} className="flex justify-between border-t border-line py-1">
-                <span className="font-mono">{formatTime(h.timeMs)}</span>
-                <span>{h.moves} moves <span className="text-muted">(optimal {h.optimal.length})</span></span>
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
+      {history.length > 0 && <SessionSummary history={history} />}
     </div>
+  );
+}
+
+/** This session: average time (mean, and ao5 / ao12 once there are enough) and moves vs optimal. */
+function SessionSummary({ history }: { history: Result[] }) {
+  const times = [...history].reverse().map((h) => h.timeMs); // oldest first
+  const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+  const ao = (n: number) => {
+    const a = averageOf(times, n);
+    return typeof a === "number" ? formatTime(Math.round(a)) : null;
+  };
+  const tiles = [
+    { label: "Crosses", value: String(history.length), id: "count" },
+    { label: "Average time", value: formatTime(Math.round(mean(times))), id: "mean" },
+    { label: "ao5", value: ao(5) ?? "–", id: "ao5" },
+    { label: "ao12", value: ao(12) ?? "–", id: "ao12" },
+    { label: "Average moves", value: mean(history.map((h) => h.moves)).toFixed(1), id: "moves" },
+    { label: "Average optimal", value: mean(history.map((h) => h.optimal.length)).toFixed(1), id: "optimal" },
+  ];
+  return (
+    <section className="flex w-full max-w-2xl flex-col gap-3" data-testid="cross-session">
+      <h2 className="text-sm text-muted">This session</h2>
+      <dl className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+        {tiles.map((t) => (
+          <div key={t.id} className="flex flex-col-reverse rounded-xl border border-line bg-surface px-3 py-2">
+            <dt className="text-[11px] text-muted">{t.label}</dt>
+            <dd className="font-mono text-base font-semibold tabular-nums" data-testid={`cross-session-${t.id}`}>{t.value}</dd>
+          </div>
+        ))}
+      </dl>
+      <ol className="text-sm tabular-nums">
+        {history.map((h, i) => (
+          <li key={history.length - i} className="flex justify-between border-t border-line py-1">
+            <span className="font-mono">{formatTime(h.timeMs)}</span>
+            <span>{h.moves} moves <span className="text-muted">(optimal {h.optimal.length})</span></span>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }

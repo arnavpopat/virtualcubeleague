@@ -59,6 +59,25 @@ test("sets and case grids: 41 F2L, 57 OLL, 21 PLL with diagrams", async () => {
   }
 });
 
+test("pick cases one by one, select all, clear; the drill uses exactly the picks", async () => {
+  await page.goto("/trainer/oll");
+  const tile = (id: string) => page.locator(`li[data-case="${id}"]`);
+  await tile("OLL-27").getByTestId("pick").check();
+  await tile("OLL-21").getByTestId("pick").check();
+  await expect(page.getByTestId("selected-count")).toHaveText("2 selected");
+  await expect(page.getByTestId("pick-bar").getByRole("link")).toHaveAttribute("href", "/trainer/oll/drill?cases=OLL-21,OLL-27");
+  await expect(page.getByTestId("drill-start")).toHaveText("Drill 2 selected");
+  await expect(page.getByTestId("drill-start")).toHaveAttribute("href", "/trainer/oll/drill?cases=OLL-21,OLL-27");
+  await page.getByTestId("select-all").click();
+  await expect(page.getByTestId("drill-start")).toHaveText("Drill 57 selected");
+  await page.getByTestId("select-clear").click();
+  await expect(page.getByTestId("drill-start")).toHaveText("Drill all 57 cases");
+  await tile("OLL-26").getByTestId("pick").check();
+  await page.getByTestId("drill-start").click();
+  await page.waitForURL("**/trainer/oll/drill?cases=OLL-26");
+  await expect(page.getByTestId("drill")).toHaveAttribute("data-case", "OLL-26");
+});
+
 test("OLL drill: solve the shown case; the attempt is saved; give up records a miss", async () => {
   await page.goto("/trainer/oll/drill?cases=OLL-27");
   await page.waitForFunction(() => window.__vcl !== undefined);
@@ -108,12 +127,20 @@ test("learning status and your own algorithm (checked by the server)", async () 
 test("cross trainer: solve the white cross; moves vs the optimal cross", async () => {
   await page.goto("/trainer/cross");
   await page.waitForFunction(() => window.__vcl !== undefined);
-  await page.getByRole("button", { name: "15s inspection" }).click(); // off: the timer starts on the first turn
   await expect(page.getByTestId("scramble")).not.toHaveText("");
+  const first = await page.getByTestId("scramble").textContent();
+  await page.getByRole("button", { name: "15s inspection" }).click(); // off: the timer starts on the first turn
+  await expect(page.getByTestId("scramble")).not.toHaveText(first!); // toggling deals a new scramble
   const opt = optimalCross(await state(), 0);
   await type(opt.solution);
   await expect(page.getByTestId("cross-result")).toBeVisible();
   await expect(page.getByTestId("cross-moves")).toHaveText(String(opt.length));
   await expect(page.getByTestId("cross-optimal")).toHaveText(String(opt.length));
   await expect.poll(async () => (await admin.from("trainer_attempts").select("optimal").eq("user_id", userId).eq("case_set", "cross")).data?.[0]?.optimal).toBe(opt.length);
+  // Session averages: time as well as moves.
+  await expect(page.getByTestId("cross-session-count")).toHaveText("1");
+  await expect(page.getByTestId("cross-session-mean")).toHaveText(/^\d+\.\d\d$/);
+  await expect(page.getByTestId("cross-session-moves")).toHaveText(`${opt.length}.0`);
+  await expect(page.getByTestId("cross-session-optimal")).toHaveText(`${opt.length}.0`);
+  await expect(page.getByTestId("cross-session-ao5")).toHaveText("–"); // not enough yet
 });

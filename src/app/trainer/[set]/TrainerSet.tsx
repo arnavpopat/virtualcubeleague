@@ -39,7 +39,8 @@ export function TrainerSet({ set, userId }: { set: CaseSetId; userId: string | n
     const q = means.findIndex((m) => m >= v) / means.length;
     return TINT[Math.min(4, Math.floor(q * 5))];
   };
-  const drillIds = (picked.size ? [...picked] : shown.map((c) => c.id));
+  const drillIds = picked.size ? cases.filter((c) => picked.has(c.id)).map((c) => c.id) : shown.map((c) => c.id);
+  const selectAll = () => setPicked((p) => new Set([...p, ...shown.map((c) => c.id)]));
   const drillHref = `/trainer/${set}/drill?cases=${drillIds.join(",")}`;
   const togglePick = (id: string) => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
@@ -52,7 +53,7 @@ export function TrainerSet({ set, userId }: { set: CaseSetId; userId: string | n
           <p className="max-w-xl text-sm text-muted">{SETS[set].blurb}</p>
         </div>
         <Link href={drillHref} className={btn("accent", "lg")} data-testid="drill-start">
-          Drill {picked.size ? `${picked.size} picked` : `${shown.length} ${shown.length === 1 ? "case" : "cases"}`}
+          Drill {picked.size ? `${picked.size} selected` : `all ${shown.length} ${shown.length === 1 ? "case" : "cases"}`}
         </Link>
       </header>
 
@@ -68,7 +69,15 @@ export function TrainerSet({ set, userId }: { set: CaseSetId; userId: string | n
           <option value="all">All groups</option>
           {groups.map((g) => <option key={g} value={g}>{g}</option>)}
         </select>
-        {picked.size > 0 && <button className={btn("ghost", "sm")} onClick={() => setPicked(new Set())}>Clear picks</button>}
+        <span className="flex items-center gap-1.5">
+          <button className={btn("secondary", "sm")} onClick={selectAll} data-testid="select-all">Select all{shown.length < cases.length ? ` (${shown.length} shown)` : ""}</button>
+          {picked.size > 0 && (
+            <>
+              <button className={btn("ghost", "sm")} onClick={() => setPicked(new Set())} data-testid="select-clear">Clear</button>
+              <span className="text-sm text-muted" data-testid="selected-count">{picked.size} selected</span>
+            </>
+          )}
+        </span>
         {means.length > 1 && (
           <span className="ml-auto flex items-center gap-1.5 text-xs text-muted" aria-label="Tint shows your average time">
             faster {TINT.map((t) => <span key={t} className="inline-block h-3 w-4 rounded-sm" style={{ background: `color-mix(in oklab, var(--series-1) ${t}%, var(--surface))` }} />)} slower
@@ -84,10 +93,14 @@ export function TrainerSet({ set, userId }: { set: CaseSetId; userId: string | n
           return (
             <li
               key={c.id} data-case={c.id}
-              className={`${card} flex flex-col items-center gap-1.5 p-3 ${isPicked ? "ring-2 ring-accent" : ""}`}
+              className={`${card} relative flex flex-col items-center gap-1.5 p-3 ${isPicked ? "ring-2 ring-accent" : ""}`}
               style={{ background: `color-mix(in oklab, var(--series-1) ${tint(st.ao12)}%, var(--surface))` }}
             >
-              <button onClick={() => togglePick(c.id)} aria-pressed={isPicked} aria-label={`Pick ${c.name}`} className="rounded-lg">
+              <input
+                type="checkbox" checked={isPicked} onChange={() => togglePick(c.id)} aria-label={`Select ${c.name}`} data-testid="pick"
+                className="absolute left-2.5 top-2.5 h-4 w-4 cursor-pointer accent-[var(--accent)]"
+              />
+              <button onClick={() => togglePick(c.id)} aria-hidden tabIndex={-1} className="rounded-lg">
                 <CaseDiagram state={caseState(c)} colors={settings.colors} view={set === "f2l" ? "iso" : "top"} orientationOnly={set === "oll"} pairOnly={set === "f2l"} size={84} label={c.name} />
               </button>
               <button className="text-sm font-medium hover:underline" onClick={() => setOpen(open === c.id ? null : c.id)}>{c.name}</button>
@@ -108,6 +121,16 @@ export function TrainerSet({ set, userId }: { set: CaseSetId; userId: string | n
           );
         })}
       </ul>
+
+      {picked.size > 0 && !open && (
+        <div className={`${card} sticky bottom-4 flex items-center justify-between gap-3 px-4 py-3 shadow-lg`} data-testid="pick-bar">
+          <span className="text-sm">{picked.size} selected</span>
+          <span className="flex items-center gap-2">
+            <button className={btn("ghost", "sm")} onClick={() => setPicked(new Set())}>Clear</button>
+            <Link href={drillHref} className={btn("accent", "md")}>Drill {picked.size}</Link>
+          </span>
+        </div>
+      )}
 
       {open && <CasePanel key={open} set={set} id={open} stats={of(open)} canSave={Boolean(userId)} onSave={setAlg} onClose={() => setOpen(null)} />}
     </div>
