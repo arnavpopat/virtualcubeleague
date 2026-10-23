@@ -7,6 +7,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { CubeStage } from "@/components/CubeStage";
 import { SolveSurface, type SolveSurfaceHandle } from "@/components/SolveSurface";
 import type { MyAttempt } from "@/lib/daily/data";
 import {
@@ -146,45 +147,44 @@ export function DailyPlay({ kind, event, session, attempts, unfinished, rank, to
       )}
 
       {showCube && (
-        <>
+        <CubeStage>
           <p className="min-h-6 text-center font-mono text-sm text-muted" data-testid="scramble">{scramble}</p>
           <SolveSurface ref={surface} settings={settings} onPhase={setPhase} onFinish={onFinish} timer="right" />
-        </>
-      )}
-
-      {stage === "solving" && (
-        <p className="text-sm text-muted" data-testid="phase" data-phase={phase}>
-          {phase === "inspecting" ? "Inspecting. The timer starts on your first turn." : "Solving…"}
-        </p>
-      )}
-      {stage === "submitting" && <p data-testid="submitting">Submitting your solve…</p>}
-
-      {canPlay && (stage === "ready" || stage === "starting") && (
-        <div className="flex flex-col items-center gap-3 text-center">
-          {unfinished && (
-            <p className="max-w-md text-sm text-muted" data-testid="unfinished">
-              {kind === "comp"
-                ? `Attempt ${(unfinished.attempt_idx ?? 0) + 1} was left unfinished. It counts as a DNF when you start the next one.`
-                : `You started today's scramble but didn't finish. It counts as a DNF at ${new Date(unfinished.deadline_at).toLocaleTimeString()}.`}
+          {stage === "solving" && (
+            <p className="text-sm text-muted" data-testid="phase" data-phase={phase}>
+              {phase === "inspecting" ? "Inspecting. The timer starts on your first turn." : "Solving…"}
             </p>
           )}
-          {kind === "scramble" && unfinished && (
-            <button className="text-sm link" onClick={() => submit({ participant_id: unfinished.id, dnf: true })} data-testid="record-dnf">
-              Record the DNF now
-            </button>
+          {stage === "submitting" && <p data-testid="submitting">Submitting your solve…</p>}
+
+          {canPlay && (stage === "ready" || stage === "starting") && (
+            <div className="flex flex-col items-center gap-3 text-center">
+              {unfinished && (
+                <p className="max-w-md text-sm text-muted" data-testid="unfinished">
+                  {kind === "comp"
+                    ? `Attempt ${(unfinished.attempt_idx ?? 0) + 1} was left unfinished. It counts as a DNF when you start the next one.`
+                    : `You started today's scramble but didn't finish. It counts as a DNF at ${new Date(unfinished.deadline_at).toLocaleTimeString()}.`}
+                </p>
+              )}
+              {kind === "scramble" && unfinished && (
+                <button className="text-sm link" onClick={() => submit({ participant_id: unfinished.id, dnf: true })} data-testid="record-dnf">
+                  Record the DNF now
+                </button>
+              )}
+              {(kind === "comp" || !unfinished) && (
+                <button
+                  onClick={start} disabled={stage === "starting" || !hydrated || keyboardBlocked} data-testid="daily-start"
+                  className={btn("accent", "lg", "min-w-48")}
+                >
+                  {stage === "starting" ? "Revealing…" : kind === "comp" ? `Start attempt ${Math.min(nextNo, 5)}` : "Start"}
+                </button>
+              )}
+              <p className="max-w-sm text-xs text-muted" data-testid="start-note">
+                Start reveals the scramble and begins 15s of inspection. Leaving or refreshing after that makes it a DNF.
+              </p>
+            </div>
           )}
-          {(kind === "comp" || !unfinished) && (
-            <button
-              onClick={start} disabled={stage === "starting" || !hydrated || keyboardBlocked} data-testid="daily-start"
-              className={btn("accent", "lg", "min-w-48")}
-            >
-              {stage === "starting" ? "Revealing…" : kind === "comp" ? `Start attempt ${Math.min(nextNo, 5)}` : "Start"}
-            </button>
-          )}
-          <p className="max-w-sm text-xs text-muted">
-            Start reveals the scramble and begins 15s of inspection. Leaving or refreshing after that makes it a DNF.
-          </p>
-        </div>
+        </CubeStage>
       )}
 
       {kind === "comp" && !done && session !== "account" && (

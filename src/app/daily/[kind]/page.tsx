@@ -60,7 +60,7 @@ export default async function DailyKindPage({ params }: { params: Promise<{ kind
   const r = Array.isArray(myRank.data) ? myRank.data[0] : null;
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-8 px-4 py-10">
+    <div className="mx-auto flex max-w-3xl flex-col gap-5 px-4 py-6">
       {header}
       <DailyPlay
         kind={kind}

@@ -99,6 +99,14 @@
 }
 
 @layer base {
+  html {
+    /* Room for the scrollbar always, so locking scroll mid-solve doesn't shift the page. */
+    scrollbar-gutter: stable;
+  }
+  /* SolveSurface: no scrolling while the clock runs. */
+  html.cube-active {
+    overflow: hidden;
+  }
   body {
     background: var(--bg);
     color: var(--fg);

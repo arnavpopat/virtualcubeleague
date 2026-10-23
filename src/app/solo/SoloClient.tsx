@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ChallengeButton } from "@/components/ChallengeButton";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { CubeStage } from "@/components/CubeStage";
 import { SolveSurface, type SolveSurfaceHandle } from "@/components/SolveSurface";
 import { SessionStats } from "@/components/SessionStats";
 import { verify } from "@/engine";
@@ -147,7 +148,7 @@ export function SoloClient() {
 
   return (
     <div className="mx-auto grid max-w-6xl gap-8 px-4 py-6 lg:grid-cols-[1fr_280px]">
-      <section className="flex flex-col items-center gap-4">
+      <CubeStage>
         <p className="min-h-6 text-center font-mono text-sm text-muted" data-testid="scramble">{scramble}</p>
         <SolveSurface ref={surface} settings={settings} freePlay onPhase={setPhase} onFinish={onFinish} />
         <p className="text-sm text-muted" data-testid="phase" data-phase={phase}>
@@ -170,10 +171,10 @@ export function SoloClient() {
           )}
         </p>
         {phase === "done" && savedId && <ChallengeButton key={savedId} solveId={savedId} label="Challenge a friend with this scramble" />}
-        <p className="text-xs text-muted">
+        <p className="text-xs text-muted" data-testid="solo-hints">
           Esc resets · <kbd>?</kbd> keys · <kbd>`</kbd> perf overlay · <Link className="link" href="/settings">Settings</Link>
         </p>
-      </section>
+      </CubeStage>
       <SessionStats times={times} onClear={clear} />
     </div>
   );

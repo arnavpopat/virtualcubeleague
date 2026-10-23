@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChallengeButton } from "@/components/ChallengeButton";
 import { Replay } from "@/components/Replay";
+import { CubeStage } from "@/components/CubeStage";
 import { SolveSurface, type SolveSurfaceHandle } from "@/components/SolveSurface";
 import type { LogEntry } from "@/engine";
 import { formatTime } from "@/lib/format";
@@ -157,7 +158,7 @@ export function ChallengeClient(p: Props) {
       </header>
 
       {(canPlay || solving) && (
-        <>
+        <CubeStage>
           <p className="min-h-6 text-center font-mono text-sm text-muted" data-testid="scramble">{scramble}</p>
           <SolveSurface ref={surface} settings={settings} onPhase={setPhase} onFinish={onFinish} timer="right" />
           {stage === "solving" ? (
@@ -177,7 +178,7 @@ export function ChallengeClient(p: Props) {
               </p>
             </div>
           )}
-        </>
+        </CubeStage>
       )}
 
       {p.mine && !done && !solving && (

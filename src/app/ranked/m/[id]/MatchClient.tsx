@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CubeStage } from "@/components/CubeStage";
 import { SolveSurface, type SolveSurfaceHandle } from "@/components/SolveSurface";
 import { RatingDelta } from "@/components/RatingDelta";
 import { Replay, type ReplayPlayer } from "@/components/Replay";
@@ -163,7 +164,7 @@ export function MatchClient({ myUsername, userId, match, mine, theirs, ghost }: 
       </p>
 
       {showCube && (
-        <>
+        <CubeStage>
           <p className="min-h-6 text-center font-mono text-sm text-muted" data-testid="scramble">{scramble}</p>
           <SolveSurface ref={surface} settings={settings} onPhase={setPhase} onFinish={onFinish} timer="right" />
           {stage === "ready" || stage === "starting" ? (
@@ -174,7 +175,7 @@ export function MatchClient({ myUsername, userId, match, mine, theirs, ghost }: 
               >
                 {stage === "starting" ? "Revealing…" : "Start"}
               </button>
-              <p className="max-w-sm text-xs text-muted">
+              <p className="max-w-sm text-xs text-muted" data-testid="start-note">
                 Start reveals the scramble and begins 15s of inspection. If you leave or refresh after that, the solve counts as a DNF.
               </p>
             </div>
@@ -184,7 +185,7 @@ export function MatchClient({ myUsername, userId, match, mine, theirs, ghost }: 
               {phase === "solving" && "Solving…"}
             </p>
           )}
-        </>
+        </CubeStage>
       )}
 
       {stage === "submitting" && <p data-testid="submitting">Submitting your solve…</p>}

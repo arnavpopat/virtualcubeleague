@@ -112,16 +112,16 @@ test("learning status and your own algorithm (checked by the server)", async () 
   const panel = page.getByTestId("case-panel");
   await panel.getByTestId("own-alg").fill("R U2 R' U' R U' R'"); // Antisune: wrong case
   await panel.getByTestId("own-alg-save").click();
-  await expect(panel.getByTestId("own-alg-msg")).toHaveText("That algorithm doesn't solve this case.");
+  await expect(panel.getByTestId("own-alg-msg")).toHaveText("That algorithm doesn't solve this case.", { timeout: 30_000 }); // first call compiles the route in dev
   await panel.getByTestId("own-alg").fill("U2 R U R' U R U2 R'");
   await panel.getByTestId("own-alg-save").click();
-  await expect(panel.getByTestId("own-alg-msg")).toContainText("Saved");
+  await expect(panel.getByTestId("own-alg-msg")).toContainText("Saved", { timeout: 30_000 });
 
   await page.goto("/trainer");
-  await expect(page.getByTestId("learned-oll")).toHaveText("1 of 57 learned");
+  await expect(page.getByTestId("learned-oll")).toHaveText("1 of 57 learned", { timeout: 30_000 });
   await page.goto("/trainer/oll/drill?cases=OLL-27");
   await page.getByRole("button", { name: "Show alg" }).click();
-  await expect(page.getByTestId("drill-alg")).toHaveText("U2 R U R' U R U2 R'");
+  await expect(page.getByTestId("drill-alg")).toHaveText("U2 R U R' U R U2 R'", { timeout: 30_000 });
 });
 
 test("cross trainer: solve the white cross; moves vs the optimal cross", async () => {

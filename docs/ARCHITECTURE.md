@@ -256,6 +256,14 @@ in-progress animation to its end and starts the new one in the same frame.
 There is no animation queue, so the screen is never more than one move
 behind. Timer starts on first mapped keypress. Details: `CUBE_ENGINE.md` § 9.
 
+Layout: every solve page wraps the cube and what belongs with it (scramble,
+Start / Ready, hints) in a `CubeStage`, which is exactly as tall as the window
+below where it starts. `SolveSurface` takes the height left, and the cube is the
+largest square that fits (up to 520px), so nothing needed for a solve is below
+the fold on a laptop screen. Session stats and results come after the stage.
+While the clock runs (or inspection counts down) the page doesn't scroll
+(`html.cube-active`). Guarded by `tests/e2e/layout.spec.ts`.
+
 ## 6. Realtime transport interface
 
 ```ts
