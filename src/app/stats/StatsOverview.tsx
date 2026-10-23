@@ -74,11 +74,11 @@ export function StatsOverview({ userId }: { userId: string }) {
             <dt className="text-xs text-muted">{s.label}{s.note && ` · ${s.note}`}</dt>
             <dd className="font-mono text-2xl font-semibold tabular-nums" data-testid={`stat-${s.id}`}>{s.value}</dd>
             <dd className="min-h-4 text-xs text-muted" data-testid={`pct-${s.id}`}>
-              {s.place && s.place.of > 1 && (
+              {s.place && (s.place.of > 1 ? (
                 <span title={`#${s.place.rank} of ${s.place.of} players`}>
                   <span className="font-semibold text-fg">Top {topPercent(s.place)}%</span> · #{s.place.rank} of {s.place.of}
                 </span>
-              )}
+              ) : "Only player so far")}
             </dd>
           </div>
         ))}
