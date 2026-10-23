@@ -3,6 +3,7 @@
 // The one solve component shared by all modes (docs/ARCHITECTURE.md § 5).
 // Mounts the canvas and timer; everything per-keypress lives in SolveSession.
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import type { CubeState } from "@/engine";
 import { useKeyboardBlocked } from "@/lib/keyboardRequired";
 import { type Settings, keymapOf } from "@/lib/settings";
 import { SolveSession, type SolvePhase, type SolveResult } from "@/lib/solve/session";
@@ -13,6 +14,8 @@ import { KeyboardRequired } from "./KeyboardRequired";
 export interface SolveSurfaceHandle {
   /** Reveal a scramble and start inspection. `revealAt` is a performance.now() time. */
   start(scramble: string, revealAt?: number): void;
+  /** Trainer: show a state and time until `done`; no inspection countdown unless `inspect`. */
+  startFrom(state: CubeState, done: (s: CubeState) => boolean, inspect?: boolean): void;
   reset(): void;
 }
 
@@ -90,6 +93,7 @@ export function SolveSurface({ ref, settings, freePlay = false, onPhase, onFinis
 
   useImperativeHandle(ref, () => ({
     start: (scramble, revealAt) => sessionRef.current?.start(scramble, revealAt),
+    startFrom: (state, done, inspect) => sessionRef.current?.startFrom(state, done, inspect),
     reset: () => sessionRef.current?.reset(),
   }), []);
 

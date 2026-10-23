@@ -194,6 +194,29 @@ Worker. Signed-in players and guests with solves; logged out sees a sign-in prom
 - The CFOP breakdown and Move log view are premium and come with the analysis engine
   (Phases 9–11 premium).
 
+### 2.7 Trainer
+Practice one part of the solve. **Trainer solves never touch rating and never count as solo
+solves or in Stats.** Works logged out (nothing saved); signed-in players (guests too) save
+attempts, learning status and their own algorithms.
+- **Sets:** Cross (full scramble, solve the cross), F2L (41, front-right slot from cross + three
+  slots), OLL (57), PLL (21). Cases are shown and drilled the usual CFOP way: white cross on
+  the bottom, yellow on top, green in front. Diagrams are drawn from the engine (top view for
+  OLL/PLL, OLL showing only what faces up; three faces for F2L with the last-layer pieces gray).
+- **Drill:** the chosen cases in random order, no repeats until the pool is used up; each from
+  a random U turn + setup + random U turn (F2L also a random y turn, so the pair shows up in any
+  slot). The timer starts on the first turn, no inspection by default (15s toggle). Done when
+  the case is solved (checked by colors, so turning the cube is fine). Then time, moves (QTM)
+  and the algorithm (your own if you've saved one); auto-advance or Space; "Give up" records a
+  miss. "Show alg" while solving is a toggle.
+- **Per case:** attempts, best, average of the last 12, learning status (not started / learning
+  / learned; filter by it), and your own algorithm, which the server only saves if it solves the
+  case. Tiles are tinted by your average time (one hue, fast to slow; the numbers are shown too).
+- **Cross trainer:** white on the bottom, or color neutral (any cross; shows which color was
+  best). Your moves (half-turn metric, keyboard quarter turns merged) against the optimal cross
+  from the engine, and the optimal solution. Inspection on by default.
+- Not yet (premium, Phase 10): smart mode (weighted toward weak cases), per-case history
+  charts, "seen in N of your real solves".
+
 ## 3. Solving rules (all modes)
 
 - Inspection: 15s WCA-style. Timer starts on the first turn. Whole-cube
@@ -275,6 +298,7 @@ The async format makes cheating easy if unchecked. Minimum at launch:
 | `/daily/[kind]/[number]/[user]` | One player's attempts with replays |
 | `/c/[code]` | Challenge link: target time, one attempt, results, replay |
 | `/stats`, `/stats/history`, `/stats/solve/[id]`, `/stats/ranked` | The player's own stats (§ 2.6) |
+| `/trainer`, `/trainer/[set]`, `/trainer/[set]/drill`, `/trainer/cross` | Trainer (§ 2.7) |
 | `/weekly` | Weekly Comp + Live Final: "Coming soon", with Notify me (`profiles.settings.notify_weekly`, accounts only) |
 | `/share/[match]/[username]`, `/share/daily/[kind]/[number]/[user]` | Public result pages with preview images |
 | `/r/[code]` | Live room: lobby → race → results |

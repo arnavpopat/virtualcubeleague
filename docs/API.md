@@ -182,6 +182,16 @@ while fewer than `below` (default 500) are unused. Callers: an admin session
 (`profiles.is_admin`) or `Authorization: Bearer <service role key>` (cron).
 CLI equivalent: `pnpm scrambles:refill [target]`.
 
+### `POST /api/trainer/alg`  `{ set, case_id, alg }`
+Signed in (guests too). Saves the player's own algorithm for an F2L / OLL / PLL case only if
+`algSolvesCase` (engine) says it solves the case after some AUF; `""` clears it. 422 otherwise.
+
+### Trainer tables (client writes)
+`trainer_attempts`: players insert their own rows (RLS `user_id = auth.uid()`; time 0-600000 ms,
+known sets only) and read their own; `trainer_case_stats` view aggregates them.
+`trainer_case_prefs`: players insert / update only `status` on their own rows; `alg` is written
+by the route above with the service role.
+
 ### `POST /api/admin/daily/removal`  `{ event_id, user_id, remove: boolean, reason? }`
 Admins only. Takes a result off a daily leaderboard (and out of streaks), or restores it.
 The solves stay.
