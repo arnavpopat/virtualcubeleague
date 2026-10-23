@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CubeStage } from "@/components/CubeStage";
 import { SolveSurface, type SolveSurfaceHandle } from "@/components/SolveSurface";
 import { RatingDelta } from "@/components/RatingDelta";
 import { Replay, type ReplayPlayer } from "@/components/Replay";
@@ -154,37 +155,38 @@ export function MatchClient({ myUsername, userId, match, mine, theirs, ghost }: 
     { label: "you", moves: mine?.moves ?? [], dnf: mine?.dnf ?? true },
     { label: replayVs?.label ?? "opponent", moves: replayVs?.solve?.moves ?? [], dnf: replayVs?.solve?.dnf ?? true },
   ], [mine, replayVs?.label, replayVs?.solve]);
+  const context = `Ranked · ${opponentName ? `vs ${opponentName}` : match.status === "open" ? (ghostLabel ? `vs ${ghostLabel}` : "opponent not found yet") : ""}`;
   const outcome = match.outcome ?? (match.winner === null ? "draw" : match.winner === userId ? "win" : "loss");
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col items-center gap-6 px-4 py-8" data-testid="match" data-status={match.status}>
-      <p className="text-sm text-muted">
-        Ranked · {opponentName ? `vs ${opponentName}` : match.status === "open" ? (ghostLabel ? `vs ${ghostLabel}` : "opponent not found yet") : ""}
-      </p>
-
-      {showCube && (
-        <>
-          <p className="min-h-6 text-center font-mono text-sm text-muted" data-testid="scramble">{scramble}</p>
-          <SolveSurface ref={surface} settings={settings} onPhase={setPhase} onFinish={onFinish} timer="right" />
-          {stage === "ready" || stage === "starting" ? (
-            <div className="flex flex-col items-center gap-3 text-center">
+    <div className="mx-auto flex max-w-3xl flex-col items-center gap-6 px-4 py-6" data-testid="match" data-status={match.status}>
+      {showCube ? (
+        <CubeStage
+          top={<p data-testid="match-context">{context}</p>}
+          scramble={<p className="text-center font-mono text-sm text-muted" data-testid="scramble">{scramble}</p>}
+          below={stage === "ready" || stage === "starting" ? (
+            <>
               <button
                 onClick={start} disabled={stage === "starting" || !hydrated || keyboardBlocked} data-testid="start"
                 className={btn("accent", "lg", "min-w-40")}
               >
                 {stage === "starting" ? "Revealing…" : "Start"}
               </button>
-              <p className="max-w-sm text-xs text-muted">
+              <p className="max-w-sm text-xs text-muted" data-testid="start-note">
                 Start reveals the scramble and begins 15s of inspection. If you leave or refresh after that, the solve counts as a DNF.
               </p>
-            </div>
+            </>
           ) : stage === "solving" && (
             <p className="text-sm text-muted" data-testid="phase" data-phase={phase}>
               {phase === "inspecting" && "Inspecting. The timer starts on your first turn."}
               {phase === "solving" && "Solving…"}
             </p>
           )}
-        </>
+        >
+          <SolveSurface ref={surface} settings={settings} onPhase={setPhase} onFinish={onFinish} />
+        </CubeStage>
+      ) : (
+        <p className="text-sm text-muted" data-testid="match-context">{context}</p>
       )}
 
       {stage === "submitting" && <p data-testid="submitting">Submitting your solve…</p>}

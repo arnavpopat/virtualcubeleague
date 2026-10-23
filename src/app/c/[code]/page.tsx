@@ -46,7 +46,7 @@ export default async function ChallengePage({ params }: { params: Promise<{ code
     ({ id: s.id, user_id: s.user_id, dnf: s.dnf, time_ms: s.time_ms, scramble: s.scramble, moves: (s.moves ?? []) as unknown as LogEntry[] });
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col items-center gap-6 px-4 py-10">
+    <div className="mx-auto flex max-w-3xl flex-col items-center gap-6 px-4 py-6">
       <ChallengeClient
         code={code.toUpperCase()}
         creator={{ id: c.creator_id, name: c.creator_username ?? "a player", timeMs: c.creator_time_ms }}

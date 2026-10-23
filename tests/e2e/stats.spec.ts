@@ -89,12 +89,23 @@ test("overview: summary, personal bests, trend chart, mode filter", async () => 
   await expect(page.getByTestId("pb-single")).toContainText(formatTime(all.pbs.single.best as number));
   await expect(page.getByTestId("pb-ao100")).toContainText(formatTime(Math.round(all.pbs.ao100.best as number)));
   await expect(page.getByTestId("pb-ao1000")).toContainText("–"); // not enough solves
+  await expect(page.getByTestId("stat-fastest")).toHaveText(formatTime(all.pbs.single.best as number));
+  await expect(page.getByTestId("pb-table")).not.toContainText("Current");
+  // Where you stand among all accounts (dev has other players, so only the shape is fixed).
+  for (const id of ["solves", "fastest", "mean", "time-solving"]) {
+    await expect(page.getByTestId(`pct-${id}`)).toHaveText(/^Top \d+% · #\d+ of \d+$/);
+  }
   await expect(page.getByTestId("trend-chart")).toBeVisible();
   const svg = page.getByTestId("trend-chart").locator("svg");
   await svg.scrollIntoViewIfNeeded();
   const box = (await svg.boundingBox())!;
   await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.5);
   await expect(page.getByTestId("trend-tooltip")).toContainText("ao12");
+
+  // Ranked only: the seeded opponent makes at least two players; my 10.00 beats their 11.00.
+  await page.getByTestId("mode-ranked").click();
+  await expect(page.getByTestId("stat-solves")).toHaveText("2");
+  await expect(page.getByTestId("pct-fastest")).toHaveText(/^Top \d+% · #\d+ of \d+$/);
 
   await page.getByTestId("mode-daily").click();
   await expect(page.getByTestId("stat-solves")).toHaveText("3");

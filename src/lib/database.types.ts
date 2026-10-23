@@ -951,6 +951,127 @@ export type Database = {
           },
         ]
       }
+      trainer_attempts: {
+        Row: {
+          case_id: string
+          case_set: string
+          created_at: string
+          id: number
+          moves: number
+          optimal: number | null
+          success: boolean
+          time_ms: number
+          user_id: string
+        }
+        Insert: {
+          case_id: string
+          case_set: string
+          created_at?: string
+          id?: number
+          moves: number
+          optimal?: number | null
+          success?: boolean
+          time_ms: number
+          user_id: string
+        }
+        Update: {
+          case_id?: string
+          case_set?: string
+          created_at?: string
+          id?: number
+          moves?: number
+          optimal?: number | null
+          success?: boolean
+          time_ms?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trainer_attempts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "leaderboard_all_time"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "trainer_attempts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "leaderboard_fastest"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "trainer_attempts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "leaderboard_weekly"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "trainer_attempts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      trainer_case_prefs: {
+        Row: {
+          alg: string | null
+          case_id: string
+          case_set: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          alg?: string | null
+          case_id: string
+          case_set: string
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          alg?: string | null
+          case_id?: string
+          case_set?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trainer_case_prefs_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "leaderboard_all_time"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "trainer_case_prefs_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "leaderboard_fastest"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "trainer_case_prefs_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "leaderboard_weekly"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "trainer_case_prefs_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       leaderboard_all_time: {
@@ -1094,6 +1215,48 @@ export type Database = {
           {
             foreignKeyName: "matches_winner_fkey"
             columns: ["winner"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      trainer_case_stats: {
+        Row: {
+          attempts: number | null
+          best_ms: number | null
+          case_id: string | null
+          case_set: string | null
+          fail_rate: number | null
+          last_at: string | null
+          mean_ms: number | null
+          user_id: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trainer_attempts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "leaderboard_all_time"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "trainer_attempts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "leaderboard_fastest"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "trainer_attempts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "leaderboard_weekly"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "trainer_attempts_user_id_fkey"
+            columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -1300,6 +1463,7 @@ export type Database = {
         }
         Returns: string
       }
+      stats_percentiles: { Args: { p_mode?: string }; Returns: Json }
       take_scrambles: {
         Args: { n: number; p_puzzle: Database["public"]["Enums"]["puzzle_t"] }
         Returns: string[]

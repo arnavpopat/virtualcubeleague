@@ -1,12 +1,14 @@
 "use client";
 
-// /stats: summary, personal bests (current and best of each average), the trend of ao5 / ao12 /
-// ao100, and PB history. Computed in a Web Worker from the player's own solves.
+// /stats: summary (solves, fastest, mean, time solving, each with where you stand among all
+// players), personal bests, the trend of ao5 / ao12 / ao100, and PB history. Computed in a Web
+// Worker from the player's own solves; the percentiles come from the server.
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { TrendChart } from "@/components/TrendChart";
 import { type Avg, type PbKey } from "@/lib/stats/averages";
 import { useMySolves } from "@/lib/stats/useMySolves";
+import { type Place, topPercent, usePercentiles } from "@/lib/stats/usePercentiles";
 import { useStats } from "@/lib/stats/useStats";
 import { formatTime } from "@/lib/format";
 import { card } from "@/components/ui";
@@ -36,6 +38,7 @@ export function StatsOverview({ userId }: { userId: string }) {
   const shown = useMemo(() => solves && (mode === "all" ? solves : solves.filter((s) => s.mode === mode)), [solves, mode]);
   const times = useMemo(() => shown && shown.map((s) => (s.dnf ? null : s.time_ms)), [shown]);
   const stats = useStats(times);
+  const pct = usePercentiles(mode);
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: solves?.length ?? 0 };
     for (const s of solves ?? []) c[s.mode] = (c[s.mode] ?? 0) + 1;
@@ -52,11 +55,12 @@ export function StatsOverview({ userId }: { userId: string }) {
     );
   }
 
-  const summary = [
-    { label: "Solves", value: String(stats.count), note: stats.dnfs ? `${stats.dnfs} DNF` : undefined },
-    { label: "Mean", value: stats.mean === null ? "–" : formatTime(Math.round(stats.mean)) },
-    { label: "Std dev", value: stats.sd === null ? "–" : formatTime(Math.round(stats.sd)) },
-    { label: "Time solving", value: hours(stats.totalMs) },
+  const fastest = stats.pbs.single.best;
+  const summary: { id: string; label: string; value: string; note?: string; place: Place | null | undefined }[] = [
+    { id: "solves", label: "Solves", value: String(stats.count), note: stats.dnfs ? `${stats.dnfs} DNF` : undefined, place: pct?.solves },
+    { id: "fastest", label: "Fastest solve", value: typeof fastest === "number" ? formatTime(fastest) : "–", place: pct?.best },
+    { id: "mean", label: "Mean", value: stats.mean === null ? "–" : formatTime(Math.round(stats.mean)), place: pct?.mean },
+    { id: "time-solving", label: "Time solving", value: hours(stats.totalMs), place: pct?.total },
   ];
   const at = (i: number | null) => (i === null ? null : shown[i]?.created_at ?? null);
 
@@ -66,9 +70,16 @@ export function StatsOverview({ userId }: { userId: string }) {
 
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {summary.map((s) => (
-          <div key={s.label} className={`${card} flex flex-col-reverse gap-1 p-4`}>
+          <div key={s.id} className={`${card} flex flex-col gap-1 p-4`}>
             <dt className="text-xs text-muted">{s.label}{s.note && ` · ${s.note}`}</dt>
-            <dd className="font-mono text-2xl font-semibold tabular-nums" data-testid={`stat-${s.label.toLowerCase().replace(/ /g, "-")}`}>{s.value}</dd>
+            <dd className="font-mono text-2xl font-semibold tabular-nums" data-testid={`stat-${s.id}`}>{s.value}</dd>
+            <dd className="min-h-4 text-xs text-muted" data-testid={`pct-${s.id}`}>
+              {s.place && (s.place.of > 1 ? (
+                <span title={`#${s.place.rank} of ${s.place.of} players`}>
+                  <span className="font-semibold text-fg">Top {topPercent(s.place)}%</span> · #{s.place.rank} of {s.place.of}
+                </span>
+              ) : "Only player so far")}
+            </dd>
           </div>
         ))}
       </dl>
@@ -79,7 +90,6 @@ export function StatsOverview({ userId }: { userId: string }) {
           <thead>
             <tr className="text-left text-muted">
               <th className="py-1 font-normal" />
-              <th className="text-right font-normal">Current</th>
               <th className="text-right font-normal">Best</th>
               <th className="hidden pl-4 text-left font-normal sm:table-cell">Set</th>
             </tr>
@@ -91,7 +101,6 @@ export function StatsOverview({ userId }: { userId: string }) {
               return (
                 <tr key={r.key} className="border-t border-line" data-testid={`pb-${r.key}`}>
                   <td className="py-2 font-medium">{r.label}</td>
-                  <td className="text-right font-mono">{show(pb.current)}</td>
                   <td className="text-right font-mono font-semibold">{show(pb.best)}</td>
                   <td className="hidden pl-4 text-muted sm:table-cell">
                     {when && pb.at !== null && (r.key === "single"

@@ -141,7 +141,9 @@ tests/
 - Server Actions or Route Handlers for mutations; RPC (`supabase.rpc`) for
   anything that must be atomic (claiming a match, submitting a solve).
 - Every table has RLS enabled. Clients read through views/RLS, write only
-  through SQL functions marked `security definer`.
+  through SQL functions marked `security definer`. Exceptions (non-competitive, own rows
+  only by RLS): `trainer_attempts` (insert), `trainer_case_prefs.status`, and
+  `profiles.username` / `keymap` / `settings`.
 - Supabase grants `anon`/`authenticated` full access to new tables, and a
   column-level revoke does nothing while that grant exists. When you add a
   table or column, follow the grants section of `supabase/schema.sql`:

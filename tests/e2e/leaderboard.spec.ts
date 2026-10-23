@@ -78,8 +78,9 @@ test("profile shows the rating graph with a hover readout and a table", async ({
 test("privacy policy and terms are reachable from every page (Google checks the home page)", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("link", { name: "Privacy" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Privacy Policy");
+  // First visit compiles the page in dev; allow for a loaded machine.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Privacy Policy", { timeout: 20_000 });
   await expect(page.getByText("Google API Services User Data Policy")).toBeVisible();
   await page.getByRole("contentinfo").getByRole("link", { name: "Terms" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Terms of Service");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Terms of Service", { timeout: 20_000 });
 });

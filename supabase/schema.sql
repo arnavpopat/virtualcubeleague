@@ -232,6 +232,32 @@ create table rating_history (
 create index rating_history_user on rating_history (user_id, created_at desc);
 create index rating_history_recent on rating_history (created_at);
 
+-- Trainer (new_docs/SPEC_2.md § 3): non-competitive, so players write their own rows directly.
+create table trainer_attempts (
+  id         bigserial primary key,
+  user_id    uuid not null references profiles(id) on delete cascade,
+  case_set   text not null check (case_set in ('cross', 'f2l', 'oll', 'pll')),
+  case_id    text not null check (char_length(case_id) <= 40),
+  time_ms    int  not null check (time_ms between 0 and 600000),
+  moves      int  not null check (moves between 0 and 1000),
+  optimal    int,                                   -- cross trainer: optimal length
+  success    boolean not null default true,
+  created_at timestamptz not null default now()
+);
+create index trainer_attempts_case on trainer_attempts (user_id, case_set, case_id, created_at desc);
+
+-- Learning status per case (client-written) and a custom algorithm (server-written, after
+-- POST /api/trainer/alg checks that it solves the case).
+create table trainer_case_prefs (
+  user_id    uuid not null references profiles(id) on delete cascade,
+  case_set   text not null check (case_set in ('f2l', 'oll', 'pll')),
+  case_id    text not null check (char_length(case_id) <= 40),
+  alg        text check (char_length(alg) <= 200),
+  status     text not null default 'learning' check (status in ('not_started', 'learning', 'learned')),
+  updated_at timestamptz not null default now(),
+  primary key (user_id, case_set, case_id)
+);
+
 -- ===========================================================================
 -- Profile lifecycle triggers
 -- ===========================================================================
@@ -350,11 +376,14 @@ alter table rating_history enable row level security;
 alter table daily_events   enable row level security;
 alter table daily_removals enable row level security;
 alter table challenges     enable row level security;
+alter table trainer_attempts   enable row level security;
+alter table trainer_case_prefs enable row level security;
 
 revoke all on profiles, scrambles, matches, rooms, room_players, room_rounds,
-              participants, solves, rating_history, daily_events, daily_removals, challenges
+              participants, solves, rating_history, daily_events, daily_removals, challenges,
+              trainer_attempts, trainer_case_prefs
               from anon, authenticated;
-revoke all on sequence scrambles_id_seq, rating_history_id_seq from anon, authenticated;
+revoke all on sequence scrambles_id_seq, rating_history_id_seq, trainer_attempts_id_seq from anon, authenticated;
 
 -- profiles: public read; owner may update only these columns
 grant select on profiles to anon, authenticated;
@@ -417,6 +446,20 @@ create policy solves_read_ghost on solves for select using (
 grant select (id, day, kind, number, puzzle, starts_at, ends_at) on daily_events to anon, authenticated;
 create policy daily_events_read on daily_events for select using (true);
 
+-- trainer: own rows only; the custom alg is server-written, so clients get status-only writes
+grant select, insert, delete on trainer_attempts to authenticated;
+grant usage on sequence trainer_attempts_id_seq to authenticated;
+create policy trainer_attempts_own_read   on trainer_attempts for select using (user_id = auth.uid());
+create policy trainer_attempts_own_insert on trainer_attempts for insert with check (user_id = auth.uid());
+create policy trainer_attempts_own_delete on trainer_attempts for delete using (user_id = auth.uid());
+grant select, delete on trainer_case_prefs to authenticated;
+grant insert (case_set, case_id, status, user_id), update (status, updated_at) on trainer_case_prefs to authenticated;
+create policy trainer_prefs_own_read   on trainer_case_prefs for select using (user_id = auth.uid());
+create policy trainer_prefs_own_insert on trainer_case_prefs for insert with check (user_id = auth.uid());
+create policy trainer_prefs_own_update on trainer_case_prefs for update
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+create policy trainer_prefs_own_delete on trainer_case_prefs for delete using (user_id = auth.uid());
+
 -- rating history: public
 grant select on rating_history to anon, authenticated;
 create policy rating_history_read on rating_history for select using (true);
@@ -437,6 +480,32 @@ language sql stable set search_path = public as $$
                where o.id <> me.id and o.username is not null
                  and effective_rd(o.rd, o.rating_updated_at) < 110 and o.rating > me.rating)
     from profiles me where me.id = p_user;
+$$;
+
+-- /stats: where the caller stands among accounts (guests left out) on each summary stat, over
+-- all their solves or one mode. Each stat: rank (1 + players strictly better) and of (players
+-- with a value). Lower is better for best and mean, higher for solves and time solving. Null
+-- when the caller has no solves there. Only these counts leave the database.
+create or replace function stats_percentiles(p_mode text default null) returns jsonb
+language sql stable security definer set search_path = public as $$
+  with per as (
+    select s.user_id,
+           count(*) as solves,
+           min(s.time_ms) filter (where not s.dnf) as best,
+           avg(s.time_ms) filter (where not s.dnf) as mean,
+           coalesce(sum(s.time_ms) filter (where not s.dnf), 0) as total
+      from solves s join profiles p on p.id = s.user_id
+     where not p.is_guest and (p_mode is null or s.mode = p_mode)
+     group by s.user_id
+  ), me as (select * from per where user_id = auth.uid())
+  select jsonb_build_object(
+    'solves', jsonb_build_object('rank', 1 + (select count(*) from per where per.solves > me.solves), 'of', (select count(*) from per)),
+    'best', case when me.best is null then null else jsonb_build_object(
+      'rank', 1 + (select count(*) from per where per.best < me.best), 'of', (select count(*) from per where per.best is not null)) end,
+    'mean', case when me.mean is null then null else jsonb_build_object(
+      'rank', 1 + (select count(*) from per where per.mean < me.mean), 'of', (select count(*) from per where per.mean is not null)) end,
+    'total', jsonb_build_object('rank', 1 + (select count(*) from per where per.total > me.total), 'of', (select count(*) from per))
+  ) from me;
 $$;
 
 -- ===========================================================================
@@ -472,6 +541,17 @@ create view leaderboard_weekly with (security_invoker = true) as
   order by w.gain desc
   limit 100;
 
+-- Trainer: per-case aggregates of the caller's own attempts (RLS on trainer_attempts).
+create view trainer_case_stats with (security_invoker = true) as
+  select user_id, case_set, case_id,
+         count(*)                                   as attempts,
+         min(time_ms) filter (where success)        as best_ms,
+         avg(time_ms) filter (where success)        as mean_ms,
+         avg(case when success then 0 else 1 end)   as fail_rate,
+         max(created_at)                            as last_at
+  from trainer_attempts
+  group by user_id, case_set, case_id;
+
 -- Fastest = best single from ranked solves that verified and carry no anti-cheat flags.
 -- Deliberately NOT security_invoker: it must read solves.flags (hidden from clients) to
 -- exclude flagged solves. It exposes only username, best time and solve count.
@@ -489,6 +569,8 @@ create view leaderboard_fastest as
 revoke all on my_matches, leaderboard_all_time, leaderboard_weekly, leaderboard_fastest from anon, authenticated;
 grant select on my_matches to authenticated;
 grant select on leaderboard_all_time, leaderboard_weekly, leaderboard_fastest to anon, authenticated;
+revoke all on trainer_case_stats from anon, authenticated;
+grant select on trainer_case_stats to authenticated;
 
 -- ===========================================================================
 -- Glicko-2 (see docs/RATING.md)
@@ -1376,6 +1458,8 @@ grant execute on function can_see_challenge(uuid), challenge_source_visible(uuid
 grant execute on function challenge_create(uuid), challenge_start(text) to authenticated;
 -- Ranked page and profiles: anyone's leaderboard place
 grant execute on function player_rank(uuid) to anon, authenticated;
+-- Stats page: your percentiles (accounts; guests get null)
+grant execute on function stats_percentiles(text) to authenticated;
 -- Server only (route handlers with the service role key)
 grant execute on function solve_submit(uuid, boolean, int, int, int, int, jsonb, text[]),
   solo_submit(uuid, text, int, int, int, int, jsonb, text[]),

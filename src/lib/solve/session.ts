@@ -51,6 +51,10 @@ export class SolveSession {
   private firstMoveAt = 0;
   private lastText = "";
   private readonly inspectionMs: number;
+  /** Trainer drills: no inspection countdown (the timer starts on the first turn). */
+  private countdown = true;
+  /** Trainer drills: when the case counts as done (default: the whole cube solved). */
+  private isDone: (s: CubeState) => boolean = isSolved;
 
   constructor(private readonly opts: SolveSessionOptions) {
     this.keymap = opts.keymap ?? DEFAULT_KEYMAP;
@@ -76,10 +80,29 @@ export class SolveSession {
   /** Reveal a scramble and start the inspection countdown. */
   start(scramble: string, revealAt = performance.now()): void {
     this.state.set(applyScramble(scramble));
+    this.countdown = true;
+    this.isDone = isSolved;
     this.scramble = scramble;
     this.revealAt = revealAt;
     this.log.length = 0;
     this.renderer.setState(this.state);
+    this.setPhase("inspecting");
+    this.renderer.setContinuous(true);
+  }
+
+  /**
+   * Trainer: show a ready-made state (no animation) and time from the first turn until
+   * `done(state)`. No inspection countdown unless `inspect`.
+   */
+  startFrom(state: CubeState, done: (s: CubeState) => boolean, inspect = false): void {
+    this.state.set(state);
+    this.countdown = inspect;
+    this.isDone = done;
+    this.scramble = "";
+    this.revealAt = performance.now();
+    this.log.length = 0;
+    this.renderer.setState(this.state);
+    this.setText(inspect ? String(this.inspectionMs / 1000) : "0.00");
     this.setPhase("inspecting");
     this.renderer.setContinuous(true);
   }
@@ -135,7 +158,7 @@ export class SolveSession {
     this.turn(move, e.timeStamp);
     if (this.phase !== "solving") return;
     this.log.push({ m: move, t: e.timeStamp - this.firstMoveAt });
-    if (isSolved(this.state)) this.finish(false, e.timeStamp);
+    if (this.isDone(this.state)) this.finish(false, e.timeStamp);
   };
 
   private turn(move: Move, at: number): void {
@@ -160,7 +183,7 @@ export class SolveSession {
 
   private onFrame = (now: number): void => {
     this.perf.frame(now, this.phase === "inspecting" || this.phase === "solving");
-    if (this.phase === "inspecting") {
+    if (this.phase === "inspecting" && this.countdown) {
       const left = this.inspectionMs - (performance.now() - this.revealAt);
       if (left <= 0) this.finish(true, performance.now());
       else this.setText(String(Math.ceil(left / 1000)));

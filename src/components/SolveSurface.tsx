@@ -2,7 +2,8 @@
 
 // The one solve component shared by all modes (docs/ARCHITECTURE.md § 5).
 // Mounts the canvas and timer; everything per-keypress lives in SolveSession.
-import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { type ReactNode, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import type { CubeState } from "@/engine";
 import { useKeyboardBlocked } from "@/lib/keyboardRequired";
 import { type Settings, keymapOf } from "@/lib/settings";
 import { SolveSession, type SolvePhase, type SolveResult } from "@/lib/solve/session";
@@ -13,6 +14,8 @@ import { KeyboardRequired } from "./KeyboardRequired";
 export interface SolveSurfaceHandle {
   /** Reveal a scramble and start inspection. `revealAt` is a performance.now() time. */
   start(scramble: string, revealAt?: number): void;
+  /** Trainer: show a state and time until `done`; no inspection countdown unless `inspect`. */
+  startFrom(state: CubeState, done: (s: CubeState) => boolean, inspect?: boolean): void;
   reset(): void;
 }
 
@@ -22,19 +25,22 @@ interface Props {
   freePlay?: boolean;
   onPhase?: (phase: SolvePhase) => void;
   onFinish?: (result: SolveResult) => void;
-  /** Where the timer sits on wide screens (it always stacks below on narrow ones); "none" hides it. */
-  timer?: "below" | "right" | "none";
+  /** The timer sits under the cube (the same in every mode); "none" hides it. */
+  timer?: "below" | "none";
   /** Cover the cube with "desktop keyboard required" on touch-only devices (default true). */
   requireKeyboard?: boolean;
+  /** Overlays (absolutely positioned over the cube and timer), e.g. a countdown. */
+  children?: ReactNode;
 }
 
-export function SolveSurface({ ref, settings, freePlay = false, onPhase, onFinish, timer = "below", requireKeyboard = true }: Props) {
+export function SolveSurface({ ref, settings, freePlay = false, onPhase, onFinish, timer = "below", requireKeyboard = true, children }: Props) {
   const blocked = useKeyboardBlocked();
   const [help, setHelp] = useState(false);
   const phaseRef = useRef<SolvePhase>("idle");
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const timerRef = useRef<HTMLDivElement>(null);
   const sessionRef = useRef<SolveSession | null>(null);
+  const countdownRef = useRef(false);
   const callbacks = useRef({ onPhase, onFinish });
   const initialSettings = useRef(settings);
 
@@ -53,6 +59,7 @@ export function SolveSurface({ ref, settings, freePlay = false, onPhase, onFinis
       freePlay,
       onPhase: (p) => {
         phaseRef.current = p;
+        lockScroll(canvasRef.current, p === "solving" || (p === "inspecting" && countdownRef.current));
         callbacks.current.onPhase?.(p);
       },
       onFinish: (r) => callbacks.current.onFinish?.(r),
@@ -62,6 +69,7 @@ export function SolveSurface({ ref, settings, freePlay = false, onPhase, onFinis
     return () => {
       session.dispose();
       sessionRef.current = null;
+      lockScroll(null, false);
       if (window.__vcl === session) window.__vcl = undefined;
     };
   }, [freePlay]);
@@ -89,22 +97,44 @@ export function SolveSurface({ ref, settings, freePlay = false, onPhase, onFinis
   }, [help]);
 
   useImperativeHandle(ref, () => ({
-    start: (scramble, revealAt) => sessionRef.current?.start(scramble, revealAt),
+    start: (scramble, revealAt) => {
+      countdownRef.current = true;
+      sessionRef.current?.start(scramble, revealAt);
+    },
+    startFrom: (state, done, inspect) => {
+      countdownRef.current = Boolean(inspect);
+      sessionRef.current?.startFrom(state, done, inspect);
+    },
     reset: () => sessionRef.current?.reset(),
   }), []);
 
   return (
-    <div className={`relative flex w-full flex-col items-center gap-4 ${timer === "right" ? "md:flex-row md:justify-center md:gap-10" : ""}`}>
-      <div className="relative aspect-square w-full max-w-[520px]">
-        <canvas ref={canvasRef} className="h-full w-full touch-none" aria-label="Cube" />
-        {requireKeyboard && blocked && <KeyboardRequired />}
+    // Fills the height its CubeStage leaves; the cube is the largest square that fits (up to 520px).
+    // Never taller than the biggest cube plus the timer, so what follows stays right under it.
+    <div className="relative flex max-h-[calc(min(520px,100vw-2rem)+4.75rem)] min-h-0 w-full flex-1 flex-col items-center justify-center gap-4">
+      <div className="flex max-h-[min(520px,calc(100vw-2rem))] min-h-0 w-full flex-1 items-center justify-center [container-type:size]">
+        <div className="relative aspect-square w-[min(100cqw,100cqh,520px)]">
+            <canvas ref={canvasRef} className="h-full w-full touch-none" aria-label="Cube" />
+          {requireKeyboard && blocked && <KeyboardRequired />}
+        </div>
       </div>
       <div
         ref={timerRef} aria-live="off" data-testid="timer"
-        className={`font-mono text-6xl tabular-nums ${timer === "right" ? "md:w-56 md:shrink-0" : ""} ${timer === "none" ? "hidden" : ""}`}
+        className={`font-mono text-6xl tabular-nums ${timer === "none" ? "hidden" : ""}`}
       />
       <DevOverlay sessionRef={sessionRef} />
+      {children}
       {help && <KeyHelp keymap={keymapOf(settings)} onClose={() => setHelp(false)} />}
     </div>
   );
+}
+
+/**
+ * While the clock runs (or inspection counts down) the page doesn't scroll, and the cube's stage
+ * is brought fully into view first.
+ */
+function lockScroll(canvas: HTMLCanvasElement | null, on: boolean) {
+  const root = document.documentElement;
+  if (on && !root.classList.contains("cube-active")) (canvas?.closest("[data-cube-stage]") ?? canvas)?.scrollIntoView({ block: "nearest" });
+  root.classList.toggle("cube-active", on);
 }

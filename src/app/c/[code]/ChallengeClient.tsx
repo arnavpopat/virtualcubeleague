@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChallengeButton } from "@/components/ChallengeButton";
 import { Replay } from "@/components/Replay";
+import { CubeStage } from "@/components/CubeStage";
 import { SolveSurface, type SolveSurfaceHandle } from "@/components/SolveSurface";
 import type { LogEntry } from "@/engine";
 import { formatTime } from "@/lib/format";
@@ -143,42 +144,53 @@ export function ChallengeClient(p: Props) {
   const beat = mineResult && !mineResult.dnf && mineResult.time_ms !== null && mineResult.time_ms < p.creator.timeMs;
   const solving = stage === "solving" || stage === "submitting";
 
+  const header = (
+    <header className="flex flex-col items-center gap-2 text-center" data-testid="challenge">
+      <p className="text-sm text-muted">Challenge</p>
+      <h1 className="text-3xl font-semibold">
+        Beat <span className="font-mono">{p.creator.name}</span>&apos;s <span className="font-mono" data-testid="target-time">{formatTime(p.creator.timeMs)}</span>
+      </h1>
+      <p className="text-sm text-muted">
+        Same scramble, one attempt, unrated. {p.attempts} {p.attempts === 1 ? "attempt" : "attempts"} so far.
+        {p.expired && " This challenge has expired."}
+      </p>
+    </header>
+  );
+
   return (
     <>
-      <header className="flex flex-col items-center gap-2 text-center" data-testid="challenge">
-        <p className="text-sm text-muted">Challenge</p>
-        <h1 className="text-3xl font-semibold">
-          Beat <span className="font-mono">{p.creator.name}</span>&apos;s <span className="font-mono" data-testid="target-time">{formatTime(p.creator.timeMs)}</span>
-        </h1>
-        <p className="text-sm text-muted">
-          Same scramble, one attempt, unrated. {p.attempts} {p.attempts === 1 ? "attempt" : "attempts"} so far.
-          {p.expired && " This challenge has expired."}
-        </p>
-      </header>
-
-      {(canPlay || solving) && (
+      {canPlay || solving ? (
         <>
-          <p className="min-h-6 text-center font-mono text-sm text-muted" data-testid="scramble">{scramble}</p>
-          <SolveSurface ref={surface} settings={settings} onPhase={setPhase} onFinish={onFinish} timer="right" />
-          {stage === "solving" ? (
-            <p className="text-sm text-muted" data-testid="phase" data-phase={phase}>
-              {phase === "inspecting" ? "Inspecting. The timer starts on your first turn." : "Solving…"}
-            </p>
-          ) : stage === "submitting" ? (
-            <p>Submitting your solve…</p>
-          ) : (
-            <div className="flex flex-col items-center gap-2 text-center">
-              <button onClick={start} disabled={stage === "starting" || !hydrated || keyboardBlocked} className={btn("accent", "lg", "min-w-48")} data-testid="challenge-start">
-                {stage === "starting" ? "Revealing…" : "Take the challenge"}
-              </button>
-              <p className="max-w-sm text-xs text-muted">
-                Start reveals the scramble and begins 15s of inspection. Leaving or refreshing after that makes it a DNF.
-                {p.session === "none" && " No account needed."}
-              </p>
-            </div>
-          )}
+          <CubeStage
+            top={<p>Challenge · beat {p.creator.name}&apos;s {formatTime(p.creator.timeMs)}</p>}
+            scramble={<p className="text-center font-mono text-sm text-muted" data-testid="scramble">{scramble}</p>}
+            below={
+              <>
+              {stage === "solving" ? (
+                <p className="text-sm text-muted" data-testid="phase" data-phase={phase}>
+                  {phase === "inspecting" ? "Inspecting. The timer starts on your first turn." : "Solving…"}
+                </p>
+              ) : stage === "submitting" ? (
+                <p>Submitting your solve…</p>
+              ) : (
+                <div className="flex flex-col items-center gap-2 text-center">
+                  <button onClick={start} disabled={stage === "starting" || !hydrated || keyboardBlocked} className={btn("accent", "lg", "min-w-48")} data-testid="challenge-start">
+                    {stage === "starting" ? "Revealing…" : "Take the challenge"}
+                  </button>
+                  <p className="max-w-sm text-xs text-muted">
+                    Start reveals the scramble and begins 15s of inspection. Leaving or refreshing after that makes it a DNF.
+                    {p.session === "none" && " No account needed."}
+                  </p>
+                </div>
+              )}
+              </>
+            }
+          >
+            <SolveSurface ref={surface} settings={settings} onPhase={setPhase} onFinish={onFinish} />
+          </CubeStage>
+          {header}
         </>
-      )}
+      ) : header}
 
       {p.mine && !done && !solving && (
         <p className="text-sm text-muted" data-testid="challenge-unfinished">

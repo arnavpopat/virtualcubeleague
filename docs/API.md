@@ -46,6 +46,12 @@ Clients may `update` only `profiles.username`, `profiles.keymap`, and
 | `daily_my_rank(kind, day?)` | authenticated | `{rank, total}` |
 | `daily_streak(user, kind)` | anyone | consecutive completed days |
 
+### Stats
+
+| RPC | Who | Notes |
+|---|---|---|
+| `stats_percentiles(mode?)` | authenticated | `{solves, best, mean, total}`, each `{rank, of}` among accounts (guests left out) with solves in that mode (all modes when omitted); `best` / `mean` null with only DNFs. Null for a guest or no solves. Counts only, never other players' numbers. Aggregates every solve on each call: cache it (or keep per-player totals) once that gets slow. |
+
 ### Challenge links (docs/SPEC.md § 2.5)
 
 | RPC | Who | Notes |
@@ -181,6 +187,16 @@ Tops up the ranked scramble pool with cubing.js random-state scrambles, only
 while fewer than `below` (default 500) are unused. Callers: an admin session
 (`profiles.is_admin`) or `Authorization: Bearer <service role key>` (cron).
 CLI equivalent: `pnpm scrambles:refill [target]`.
+
+### `POST /api/trainer/alg`  `{ set, case_id, alg }`
+Signed in (guests too). Saves the player's own algorithm for an F2L / OLL / PLL case only if
+`algSolvesCase` (engine) says it solves the case after some AUF; `""` clears it. 422 otherwise.
+
+### Trainer tables (client writes)
+`trainer_attempts`: players insert their own rows (RLS `user_id = auth.uid()`; time 0-600000 ms,
+known sets only) and read their own; `trainer_case_stats` view aggregates them.
+`trainer_case_prefs`: players insert / update only `status` on their own rows; `alg` is written
+by the route above with the service role.
 
 ### `POST /api/admin/daily/removal`  `{ event_id, user_id, remove: boolean, reason? }`
 Admins only. Takes a result off a daily leaderboard (and out of streaks), or restores it.
