@@ -2,12 +2,13 @@
 
 // Drill mode (new_docs/SPEC_2.md § 3.4): the chosen cases in random order (no repeats until the
 // pool runs out), each from its drill state; the timer starts on the first turn; done when the
-// case is solved. Then time and moves, the algorithm, and on to the next one.
+// case is solved. Then time and moves, the algorithm, and on to the next one. Esc puts the same
+// case back the way it started (nothing recorded), during a case or after one to retry it.
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CubeStage } from "@/components/CubeStage";
 import { SolveSurface, type SolveSurfaceHandle } from "@/components/SolveSurface";
-import { qtm } from "@/engine";
+import { type CubeState, qtm } from "@/engine";
 import type { Case } from "@/engine/cases/types";
 import { formatTime } from "@/lib/format";
 import type { SolvePhase, SolveResult } from "@/lib/solve/session";
@@ -36,7 +37,7 @@ export function TrainerDrill({ set, ids, userId }: { set: CaseSetId; ids: string
   const [showAlg, setShowAlg] = useState(false);
   const [inspect, setInspect] = useState(false);
   const [auto, setAuto] = useState(true);
-  const startedAt = useRef(0);
+  const startState = useRef<CubeState | null>(null);
 
   const algFor = (c: Case) => stats.get(c.id)?.alg ?? c.algs[0];
 
@@ -44,9 +45,26 @@ export function TrainerDrill({ set, ids, userId }: { set: CaseSetId; ids: string
     const c = pool.next();
     setCurrent(c);
     setLast(null);
-    startedAt.current = performance.now();
-    surface.current?.startFrom(drillState(set, c), (s) => drillDone(set, s), inspect);
+    startState.current = drillState(set, c);
+    surface.current?.startFrom(startState.current, (s) => drillDone(set, s), inspect);
   }, [pool, set, inspect]);
+
+  const restart = useCallback(() => {
+    if (!startState.current) return;
+    setLast(null);
+    surface.current?.startFrom(startState.current, (s) => drillDone(set, s), inspect);
+  }, [set, inspect]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== "Escape") return;
+      if (e.target instanceof HTMLElement && ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) return;
+      e.preventDefault();
+      restart();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [restart]);
 
   // First case once the surface is mounted.
   useEffect(() => {
@@ -65,12 +83,6 @@ export function TrainerDrill({ set, ids, userId }: { set: CaseSetId; ids: string
     if (!current) return;
     finish({ c: current, timeMs: r.dnf ? 0 : r.client_time_ms, moves: r.log.reduce((n, e) => n + qtm(e.m), 0), success: !r.dnf });
   }, [current, finish]);
-
-  const giveUp = () => {
-    if (!current || last) return;
-    surface.current?.reset();
-    finish({ c: current, timeMs: performance.now() - startedAt.current, moves: 0, success: false });
-  };
 
   // Auto-advance after a success; Space for the next case any time after one ends.
   useEffect(() => {
@@ -111,14 +123,15 @@ export function TrainerDrill({ set, ids, userId }: { set: CaseSetId; ids: string
         {last ? (
           <div className="flex flex-col items-center gap-2 text-center" data-testid="drill-result" data-success={last.success}>
             <p className="text-lg">
-              {last.success ? <>{formatTime(last.timeMs)} · {last.moves} moves</> : "Gave up"} <span className="text-muted">· {last.c.name}</span>
+              {last.success ? <>{formatTime(last.timeMs)} · {last.moves} moves</> : "DNF"} <span className="text-muted">· {last.c.name}</span>
             </p>
             <button className={btn("accent", "md")} onClick={next} data-testid="drill-next">Next case <span className="text-xs opacity-75">(Space)</span></button>
+            <p className="text-xs text-muted">Esc to try this case again</p>
           </div>
         ) : (
-          <p className="text-sm text-muted">
+          <p className="text-sm text-muted" data-testid="drill-hint">
             {phase === "solving" ? "Solving…" : inspect ? "Inspecting. The timer starts on your first turn." : "The timer starts on your first turn."}{" "}
-            <button className="link" onClick={giveUp} data-testid="drill-give-up">Give up</button>
+            Esc restarts the case.
           </p>
         )}
 
@@ -131,7 +144,7 @@ export function TrainerDrill({ set, ids, userId }: { set: CaseSetId; ids: string
             {history.map((h, i) => (
               <li key={i} className="flex justify-between border-t border-line py-1">
                 <span>{h.c.name}</span>
-                <span className="font-mono">{h.success ? `${formatTime(h.timeMs)} · ${h.moves}` : "gave up"}</span>
+                <span className="font-mono">{h.success ? `${formatTime(h.timeMs)} · ${h.moves}` : "DNF"}</span>
               </li>
             ))}
           </ol>

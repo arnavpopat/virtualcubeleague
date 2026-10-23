@@ -2,7 +2,8 @@
 
 // Cross trainer (new_docs/SPEC_2.md § 3.4): a full scramble, solve only the cross, then your move
 // count against the optimal cross (engine BFS) and the optimal solution. White on the bottom by
-// default, or color neutral (best over all six; shows which color was best).
+// default, or color neutral (best over all six; shows which color was best). Esc puts the same
+// scramble back.
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CubeStage } from "@/components/CubeStage";
@@ -39,9 +40,7 @@ export function CrossTrainer({ userId }: { userId: string | null }) {
   const opts = useRef({ neutral, inspect });
   opts.current = { neutral, inspect };
 
-  const next = useCallback(() => {
-    const scr = randomMoveScramble();
-    setScramble(scr);
+  const begin = useCallback((scr: string) => {
     setResult(null);
     const n = opts.current.neutral;
     surface.current?.startFrom(
@@ -50,6 +49,23 @@ export function CrossTrainer({ userId }: { userId: string | null }) {
       opts.current.inspect,
     );
   }, []);
+
+  const next = useCallback(() => {
+    const scr = randomMoveScramble();
+    setScramble(scr);
+    begin(scr);
+  }, [begin]);
+
+  useEffect(() => {
+    if (!scramble) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== "Escape") return;
+      e.preventDefault();
+      begin(scramble);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [scramble, begin]);
 
   useEffect(() => {
     const id = setTimeout(next, 0);
@@ -114,7 +130,7 @@ export function CrossTrainer({ userId }: { userId: string | null }) {
           </div>
         ) : (
           <p className="text-sm text-muted" data-testid="cross-hint">
-            {neutral ? "Solve any one cross." : "Solve the white cross."} {inspect ? "15 seconds to plan; the timer starts on your first turn." : "The timer starts on your first turn."}
+            {neutral ? "Solve any one cross." : "Solve the white cross."} {inspect ? "15 seconds to plan; the timer starts on your first turn." : "The timer starts on your first turn."} Esc restarts.
           </p>
         )}
       </CubeStage>

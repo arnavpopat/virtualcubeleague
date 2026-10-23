@@ -78,21 +78,34 @@ test("pick cases one by one, select all, clear; the drill uses exactly the picks
   await expect(page.getByTestId("drill")).toHaveAttribute("data-case", "OLL-26");
 });
 
-test("OLL drill: solve the shown case; the attempt is saved; give up records a miss", async () => {
+test("OLL drill: solve the shown case; the attempt is saved; Esc restarts the case, recording nothing", async () => {
   await page.goto("/trainer/oll/drill?cases=OLL-27");
   await page.waitForFunction(() => window.__vcl !== undefined);
   await expect(page.getByTestId("drill")).toHaveAttribute("data-case", "OLL-27");
+  await page.getByRole("button", { name: "Auto-advance" }).click(); // off: stay on the result
   await type(await solution("oll", "R U R' U R U2 R'"));
   await expect(page.getByTestId("drill-result")).toHaveAttribute("data-success", "true");
   await expect(page.getByTestId("drill-alg")).toHaveText("R U R' U R U2 R'");
   await expect.poll(async () => (await admin.from("trainer_attempts").select("case_id, success, moves").eq("user_id", userId)).data)
     .toEqual([{ case_id: "OLL-27", success: true, moves: expect.any(Number) }]);
 
+  // Esc after a result: the same case again, exactly as it started.
   await page.getByTestId("drill-next").click();
   await expect(page.getByTestId("drill")).not.toHaveAttribute("data-state", "done");
-  await page.getByTestId("drill-give-up").click();
-  await expect(page.getByTestId("drill-result")).toHaveAttribute("data-success", "false");
-  await expect.poll(async () => (await admin.from("trainer_attempts").select("id").eq("user_id", userId).eq("success", false)).data?.length).toBe(1);
+  const start = await page.evaluate(() => window.__vcl?.facelets());
+  await type(["R", "U", "F'"]);
+  await expect(page.getByTestId("drill")).toHaveAttribute("data-state", "solving");
+  await page.keyboard.press("Escape");
+  await expect.poll(() => page.evaluate(() => window.__vcl?.facelets())).toBe(start);
+  await expect(page.getByTestId("drill")).not.toHaveAttribute("data-state", "solving");
+  await type(await solution("oll", "R U R' U R U2 R'"));
+  await expect(page.getByTestId("drill-result")).toHaveAttribute("data-success", "true");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("drill-result")).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => window.__vcl?.facelets())).toBe(start);
+  // Two solves recorded; the restart wasn't.
+  await expect.poll(async () => (await admin.from("trainer_attempts").select("success").eq("user_id", userId)).data)
+    .toEqual([{ success: true }, { success: true }]);
 });
 
 test("PLL drill: finishing means a solved cube (AUF included)", async () => {
@@ -131,6 +144,10 @@ test("cross trainer: solve the white cross; moves vs the optimal cross", async (
   const first = await page.getByTestId("scramble").textContent();
   await page.getByRole("button", { name: "15s inspection" }).click(); // off: the timer starts on the first turn
   await expect(page.getByTestId("scramble")).not.toHaveText(first!); // toggling deals a new scramble
+  const start = await page.evaluate(() => window.__vcl?.facelets());
+  await type(["R", "D"]);
+  await page.keyboard.press("Escape"); // same scramble back
+  await expect.poll(() => page.evaluate(() => window.__vcl?.facelets())).toBe(start);
   const opt = optimalCross(await state(), 0);
   await type(opt.solution);
   await expect(page.getByTestId("cross-result")).toBeVisible();

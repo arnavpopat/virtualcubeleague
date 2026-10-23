@@ -64,7 +64,7 @@ for (const viewport of VIEWPORTS) {
     await page.goto("/solo");
     await expectAllVisible(page, ["timer", "phase", "solo-hints"]);
     await page.goto("/trainer/oll/drill?cases=OLL-27");
-    await expectAllVisible(page, ["drill-case", "timer", "drill-give-up"]);
+    await expectAllVisible(page, ["drill-case", "timer", "drill-hint"]);
     await page.goto("/trainer/cross");
     await expectAllVisible(page, ["scramble", "timer", "cross-hint"]);
   });
