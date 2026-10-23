@@ -76,6 +76,8 @@ pnpm test:db          # schema tests on a THROWAWAY plain Postgres (PG* env vars
 supabase db push      # apply new migrations to the linked hosted project
 pnpm gen:types        # supabase gen types typescript --linked > src/lib/database.types.ts
 pnpm stripe:setup     # Premium product, prices, portal config in the Stripe sandbox (idempotent)
+stripe listen --events checkout.session.completed,customer.subscription.created,customer.subscription.updated,customer.subscription.deleted,invoice.paid,invoice.payment_failed --forward-to localhost:3100/api/stripe/webhook
+                      # sandbox webhooks to the local dev server (CLI 1.55+ needs --events)
 pnpm analysis:backfill  # analyze solves that have no solve_analysis (local dev server)
 pnpm demo:players     # dev DB only: 20 demo players (--remove deletes them)
 ```
