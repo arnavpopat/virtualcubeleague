@@ -7,6 +7,7 @@ import { useSettings } from "@/lib/useSettings";
 import { DEFAULT_COLORS, MAX_ANIMATION_MS } from "@/renderer/constants";
 import { KeyLabel } from "@/components/KeyLabel";
 import { AccountSection } from "./AccountSection";
+import { PremiumSection } from "./PremiumSection";
 import { Appearance } from "./Appearance";
 import { btn, select } from "@/components/ui";
 
@@ -44,6 +45,7 @@ export function SettingsClient() {
       <p className="text-sm text-muted">Saved in this browser, and to your account when you&apos;re signed in.</p>
 
       <AccountSection />
+      <PremiumSection />
 
       <Appearance />
 

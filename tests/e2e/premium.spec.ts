@@ -103,6 +103,9 @@ test("webhooks: a forged signature is refused; a paid subscription switches Prem
   await expect(page.getByTestId("premium-active")).toContainText("You're a Supporter");
   await page.goto(`/u/${me.username}`);
   await expect(page.getByTestId("supporter-badge")).toBeVisible();
+  // Settings has Manage subscription too.
+  await page.goto("/settings");
+  await expect(page.getByTestId("settings-manage")).toBeVisible();
   // Already premium: no second checkout.
   expect((await page.request.post("/api/billing/checkout", { data: { plan: "monthly" } })).status()).toBe(409);
   // The portal opens for a subscriber.
@@ -124,6 +127,8 @@ test("cancelling ends Premium (an invoice event for it is handled the same way)"
   await page.goto(`/u/${me.username}`);
   await expect(page.getByTestId("profile-name")).toHaveText(me.username);
   await expect(page.getByTestId("supporter-badge")).toHaveCount(0);
+  await page.goto("/settings");
+  await expect(page.getByTestId("settings-premium")).toContainText("See Premium");
 });
 
 test("coming back from Checkout shows Premium at once, with no webhook at all", async () => {
