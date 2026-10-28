@@ -15,8 +15,8 @@ export const metadata: Metadata = {
 
 const FEATURES: { title: string; body: string; soon?: boolean }[] = [
   { title: "Supporter badge", body: "Next to your name on your profile, the leaderboards and match results." },
-  { title: "CFOP breakdown of every solve", body: "Cross, each F2L pair, OLL and PLL: times, moves, TPS, recognition pauses, and which cases you got.", soon: true },
-  { title: "Move log view", body: "Every move with its timing, your pauses highlighted, TPS over the solve, and a reconstruction to copy.", soon: true },
+  { title: "CFOP breakdown of every solve", body: "Cross, each F2L pair, OLL and PLL: times, moves, TPS, recognition pauses, and which cases you got." },
+  { title: "Move log view", body: "Every move with its timing, your pauses highlighted, TPS over the solve, and a reconstruction to copy." },
   { title: "Smart trainer", body: "Drills weighted toward the cases you're slowest at, with your history for each case.", soon: true },
 ];
 

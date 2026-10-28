@@ -136,8 +136,13 @@ Order agreed: 16 → 14 → 15 → 17 → 11 (free) → 9 → 12 → 10 / 11 (pr
   inspection). Smart mode and history charts wait for Phase 10 (premium).
 - **Phase 11 (free part) — Stats.** Done: `/stats`, `/stats/history` (+ CSV), `/stats/solve/[id]`,
   `/stats/ranked`; `src/lib/stats/` (WCA averages in a Web Worker, ranked bands/margins),
-  `TrendChart`. No schema change. Premium part (CFOP breakdown, Move log view) waits on
-  Phases 9–10.
+  `TrendChart`. No schema change.
+- **Phase 11 (premium part) — CFOP breakdown, Move log, stage splits.** Done: `CfopBreakdown`,
+  `MoveLog` + `TpsChart` (Replay gained a `seek` handle), `StageBar`, `PremiumLocked`;
+  `src/lib/analysis/{moveLog,aggregate,labels,useMyAnalysis}.ts`; `/stats` stage splits
+  (`StageSplits`); links from Solo and match results to the solve page; `tests/lib/{moveLog,
+  analysisAggregate}.test.ts`, `tests/e2e/analysis.spec.ts`. No schema change: RLS on
+  `solve_analysis` already gates the data.
 - **Phase 10 — Premium + payments.** Done: migration `20261101000000_premium`
   (`profiles.premium_until`, `billing`, `solve_analysis`, `has_premium`, `billing_sync`,
   `analysis_teaser`, `analysis_backlog`, Supporter flag on the leaderboard views,

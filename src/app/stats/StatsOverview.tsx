@@ -2,7 +2,8 @@
 
 // /stats: summary (solves, fastest, mean, time solving, each with where you stand among all
 // players), personal bests, the trend of ao5 / ao12 / ao100, and PB history. Computed in a Web
-// Worker from the player's own solves; the percentiles come from the server.
+// Worker from the player's own solves; the percentiles come from the server. Then the stage
+// splits with Premium, or a locked teaser with the count of analyzed solves.
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { TrendChart } from "@/components/TrendChart";
@@ -11,8 +12,10 @@ import { useMySolves } from "@/lib/stats/useMySolves";
 import { type Place, topPercent, usePercentiles } from "@/lib/stats/usePercentiles";
 import { useStats } from "@/lib/stats/useStats";
 import { formatTime } from "@/lib/format";
+import { PremiumLocked } from "@/components/PremiumLocked";
 import { card } from "@/components/ui";
 import { type ModeChoice, ModeFilter } from "./ModeFilter";
+import { StageSplits } from "./StageSplits";
 
 const ROWS: { key: PbKey; label: string }[] = [
   { key: "single", label: "Single" },
@@ -32,7 +35,7 @@ function hours(ms: number) {
   return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${m % 60}m`;
 }
 
-export function StatsOverview({ userId }: { userId: string }) {
+export function StatsOverview({ userId, analysis }: { userId: string; analysis: { premium: boolean; analyzed: number } }) {
   const { solves, error } = useMySolves(userId);
   const [mode, setMode] = useState<ModeChoice>("all");
   const shown = useMemo(() => solves && (mode === "all" ? solves : solves.filter((s) => s.mode === mode)), [solves, mode]);
@@ -125,6 +128,16 @@ export function StatsOverview({ userId }: { userId: string }) {
           ]}
         />
       </section>
+
+      {analysis.premium ? (
+        <StageSplits userId={userId} solves={shown} />
+      ) : (
+        <PremiumLocked
+          testId="locked-stage-splits" title="Stage splits"
+          body={`Your average cross, F2L, OLL and PLL times, your slowest cases, and where you pause.${
+            analysis.analyzed ? ` ${analysis.analyzed} of your solves ${analysis.analyzed === 1 ? "is" : "are"} already analyzed.` : ""}`}
+        />
+      )}
 
       {stats.history.length > 0 && (
         <section className={`${card} p-5`}>

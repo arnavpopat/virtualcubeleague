@@ -12,6 +12,7 @@ import { type Face, applyScramble } from "@/engine";
 import { type CrossSolution, bestCross, optimalCross } from "@/engine/crossSolver";
 import { FACES, crossSolved } from "@/engine/pieces";
 import { formatTime } from "@/lib/format";
+import { COLOR_NAMES } from "@/lib/analysis/labels";
 import { averageOf } from "@/lib/solo/stats";
 import { randomMoveScramble } from "@/lib/solo/scramble";
 import type { SolvePhase, SolveResult } from "@/lib/solve/session";
@@ -19,8 +20,6 @@ import { CROSS_COLOR, crossDone, htmCount } from "@/lib/trainer/sets";
 import { recordAttempt } from "@/lib/trainer/useTrainerData";
 import { useSettings } from "@/lib/useSettings";
 import { btn, pill } from "@/components/ui";
-
-const COLOR_NAMES = ["white", "red", "green", "yellow", "orange", "blue"];
 
 interface Result {
   timeMs: number;

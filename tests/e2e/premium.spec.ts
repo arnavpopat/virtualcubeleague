@@ -119,7 +119,8 @@ test("cancelling ends Premium (an invoice event for it is handled the same way)"
   const sub = await stripe.subscriptions.cancel(billing!.stripe_subscription_id!);
   expect(sub.status).toBe("canceled");
   expect((await deliver("customer.subscription.deleted", { id: sub.id })).status()).toBe(200);
-  expect(new Date((await premiumUntil(me.id))!).getTime()).toBeLessThanOrEqual(Date.now());
+  // premium_until = now() on the database's clock, which can run a little ahead of this machine's.
+  expect(new Date((await premiumUntil(me.id))!).getTime()).toBeLessThanOrEqual(Date.now() + 5_000);
   // A later, unrelated event type is ignored without error.
   expect((await (await deliver("customer.created", { id: customers[0] })).json()).ignored).toBe("customer.created");
   await page.goto("/premium");
@@ -134,7 +135,8 @@ test("cancelling ends Premium (an invoice event for it is handled the same way)"
 test("coming back from Checkout shows Premium at once, with no webhook at all", async () => {
   // Paid in Stripe, but the webhook never arrives (e.g. nothing forwarding events locally).
   const sub = await subscribe(customers[0], me.id);
-  expect(new Date((await premiumUntil(me.id))!).getTime()).toBeLessThanOrEqual(Date.now());
+  // premium_until = now() on the database's clock, which can run a little ahead of this machine's.
+  expect(new Date((await premiumUntil(me.id))!).getTime()).toBeLessThanOrEqual(Date.now() + 5_000);
   await page.goto("/premium?checkout=success");
   await expect(page.getByTestId("premium")).toHaveAttribute("data-state", "premium");
   expect(new Date((await premiumUntil(me.id))!).getTime()).toBeGreaterThan(Date.now());

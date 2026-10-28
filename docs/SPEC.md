@@ -193,8 +193,26 @@ Worker. Signed-in players and guests with solves; logged out sees a sign-in prom
   opponent's rating relative to yours (5 bands, draws count half); how your time compared
   with your opponent's in matches you both finished (1-second buckets; DNFs counted apart).
   Ghost results count, against the ghost's rating and time.
-- The CFOP breakdown and Move log view are premium (§ 2.8; Phase 11 premium part). Every
-  finished solve is already analyzed on submit.
+- **Premium** (§ 2.8), on `/stats/solve/[id]`:
+  - **CFOP breakdown:** the cross color, the OLL and PLL cases (with a Drill link), a stacked
+    bar of cross / F2L / OLL / PLL, and per stage (inspection, cross, pairs 1–4, OLL, PLL)
+    time, moves (QTM), TPS and recognition pause (previous stage done → first move). Stage
+    times include the pause; a stage with no moves shows "skip". A solve that isn't CFOP
+    (`method = 'other'`) says so and shows totals only.
+  - **Move log:** every move with its time, grouped by stage when CFOP was found; moves after a
+    pause over 300ms highlighted with the gap, the longest pause per stage called out; TPS over
+    the solve (QTM in the last second) with stage boundaries; click a move or the chart to seek
+    the replay there; "Copy reconstruction" (scramble, one line per stage with `// cross`,
+    `// pair 1`, … comments and stage times, then time, QTM and TPS).
+  - Shown for any solve whose page you can open (own, resolved opponents', ghosts, Dailies,
+    challenges). Solo (after a saved solve) and resolved match results link there.
+- **Premium** on `/stats`: stage splits for the solves the mode filter shows: average cross /
+  F2L / OLL / PLL over the last 12, last 100 and all CFOP solves (a window needs that many
+  solves), the five slowest OLL and PLL cases seen at least 3 times (with Drill links), and the
+  average recognition pause before each stage after the cross (over solves where that stage
+  had moves).
+- **Free players** get locked cards instead ("See your splits", "Move log", "Stage splits") with
+  the count of their analyzed solves and a link to `/premium`. The replay stays free.
 
 ### 2.7 Trainer
 Practice one part of the solve. **Trainer solves never touch rating and never count as solo
@@ -230,8 +248,12 @@ stats and replays stay free.
   `has_premium()` (RLS), never sent to free clients. Every finished solve is analyzed on
   submit (`src/engine/analysis.ts`), free or premium, so upgrading unlocks the whole history.
   Free players get counts only (`analysis_teaser`).
-- Today: the **Supporter badge** (profile, leaderboards, match results). Coming: the CFOP
-  breakdown and Move log view (Phase 11 premium), smart trainer mode (Phase 12 premium).
+- Today: the **Supporter badge** (profile, leaderboards, match results), the **CFOP
+  breakdown**, **Move log** and **stage splits** (§ 2.6). Coming: smart trainer mode (Phase 12
+  premium).
+- The Move log view needs only the move log, which the replay already has; pages render it
+  only when the server says the viewer has Premium (`analysis_teaser().premium`). Stage
+  grouping in it comes from `solve_analysis`, so it's gated by RLS like the breakdown.
 - `profiles.premium_until` = end of the paid period + 3 days' grace, set only by the Stripe
   webhook (`billing_sync`). Cancelling keeps Premium until the period ends; a canceled,
   unpaid or never-paid subscription ends it. Accounts only (not guests); deleting an

@@ -3,7 +3,7 @@
 // Side-by-side replay of move logs on the same scramble (docs/ARCHITECTURE.md § 7):
 // two CubeRenderers driven by one clock, with play/pause, 0.5x/1x/2x and a scrubber.
 // Opens on the final position; Play from the end restarts from the scramble.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type Ref, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { type CubeState, type LogEntry, applyScramble } from "@/engine";
 import { formatTime } from "@/lib/format";
 import { countAt, duration, stateAfter } from "@/lib/replay/timeline";
@@ -17,10 +17,17 @@ export interface ReplayPlayer {
   dnf: boolean;
 }
 
+/** For pages that move the replay from outside (the Move log: click a move to see it). */
+export interface ReplayHandle {
+  /** Pause and show the position at `time` ms, scrolling the replay into view. */
+  seek(time: number): void;
+}
+
 const LEAD_IN_MS = 400; // show the scrambled cube briefly before the first turn
 const RATES = [0.5, 1, 2] as const;
 
-export function Replay({ scramble, players, settings }: { scramble: string; players: ReplayPlayer[]; settings: Settings }) {
+export function Replay({ scramble, players, settings, ref }: { scramble: string; players: ReplayPlayer[]; settings: Settings; ref?: Ref<ReplayHandle> }) {
+  const section = useRef<HTMLElement>(null);
   const canvases = useRef<(HTMLCanvasElement | null)[]>([]);
   const renderers = useRef<CubeRenderer[]>([]);
   const applied = useRef<number[]>([]);
@@ -104,6 +111,14 @@ export function Replay({ scramble, players, settings }: { scramble: string; play
     setPlaying(false);
   };
 
+  useImperativeHandle(ref, () => ({
+    seek(time: number) {
+      pause();
+      seek(time);
+      section.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    },
+  }));
+
   const changeRate = (r: number) => {
     clock.current.rate = r;
     setRate(r);
@@ -111,7 +126,7 @@ export function Replay({ scramble, players, settings }: { scramble: string; play
 
   const state = playing ? "playing" : t >= end ? "ended" : "paused";
   return (
-    <section className="flex w-full flex-col gap-4" data-testid="replay" data-state={state}>
+    <section ref={section} className="flex w-full flex-col gap-4" data-testid="replay" data-state={state}>
       <div className={`grid gap-4 ${players.length > 1 ? "grid-cols-2" : "grid-cols-1 justify-items-center"}`}>
         {players.map((p, i) => {
           // Whole ms, like the official time (verify() rounds), so the end readouts match it.

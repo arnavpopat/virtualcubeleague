@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SupporterBadge } from "@/components/SupporterBadge";
@@ -245,6 +246,12 @@ export function MatchClient({ myUsername, userId, match, mine, theirs, ghost }: 
             </p>
           )}
           {replayScramble && <Replay scramble={replayScramble} players={replayPlayers} settings={settings} />}
+          <p className="flex flex-wrap justify-center gap-x-5 gap-y-1 text-sm" data-testid="solve-links">
+            {mine?.id && !mine.dnf && <Link className="link" href={`/stats/solve/${mine.id}`}>Your splits &amp; move log</Link>}
+            {opponentSolve?.id && !opponentSolve.dnf && (
+              <Link className="link" href={`/stats/solve/${opponentSolve.id}`}>{opponentName ?? "Opponent"}&apos;s splits &amp; move log</Link>
+            )}
+          </p>
           <div className="flex flex-wrap items-center justify-center gap-3">
             {sharePath && match.delta && hydrated && (
               <span data-testid="share-result">

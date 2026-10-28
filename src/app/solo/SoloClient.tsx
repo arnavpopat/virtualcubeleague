@@ -172,7 +172,12 @@ export function SoloClient() {
                 </>
               )}
             </p>
-            {phase === "done" && savedId && <ChallengeButton key={savedId} solveId={savedId} label="Challenge a friend with this scramble" />}
+            {phase === "done" && savedId && (
+              <span className="flex flex-wrap items-center justify-center gap-3">
+                <ChallengeButton key={savedId} solveId={savedId} label="Challenge a friend with this scramble" />
+                <Link className="link text-sm" href={`/stats/solve/${savedId}`} data-testid="solve-details">Splits &amp; move log</Link>
+              </span>
+            )}
             <p className="text-xs text-muted" data-testid="solo-hints">
               Esc resets · <kbd>?</kbd> keys · <kbd>`</kbd> perf overlay · <Link className="link" href="/settings">Settings</Link>
             </p>
