@@ -1,8 +1,8 @@
 "use client";
 
 // A player's trainer data for one set: learning status and own algorithm per case (prefs), and
-// per-case numbers from their attempts (attempts, best, average of the last 12). Signed out:
-// everything empty, and nothing is saved.
+// per-case numbers from their attempts (attempts, best, average of the last 12, recent times and
+// outcomes for the sparkline and smart mode). Signed out: everything empty, and nothing is saved.
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { SetId } from "./sets";
@@ -13,10 +13,34 @@ export interface CaseStats {
   best: number | null;
   /** Mean of the last 12 successful attempts (fewer if that's all there is). */
   ao12: number | null;
+  /** The last 20 successful times, newest first. */
+  recent: number[];
+  /** The last 12 attempts' outcomes (true = solved), newest first. */
+  outcomes: boolean[];
   status: Status;
   alg: string | null;
 }
-export const EMPTY: CaseStats = { attempts: 0, best: null, ao12: null, status: "not_started", alg: null };
+export const EMPTY: CaseStats = { attempts: 0, best: null, ao12: null, recent: [], outcomes: [], status: "not_started", alg: null };
+
+const RECENT = 20;
+const OUTCOMES = 12;
+const mean12 = (r: number[]) => (r.length ? r.slice(0, 12).reduce((x, y) => x + y, 0) / Math.min(12, r.length) : null);
+
+/** Share of the last 12 attempts that failed. */
+export const failRate = (s: CaseStats) => (s.outcomes.length ? s.outcomes.filter((ok) => !ok).length / s.outcomes.length : 0);
+
+/** `s` with one more attempt, newest. */
+export function withAttempt(s: CaseStats, timeMs: number, success: boolean): CaseStats {
+  const recent = success ? [timeMs, ...s.recent].slice(0, RECENT) : s.recent;
+  return {
+    ...s,
+    attempts: s.attempts + 1,
+    best: success ? (s.best === null ? timeMs : Math.min(s.best, timeMs)) : s.best,
+    recent,
+    ao12: mean12(recent),
+    outcomes: [success, ...s.outcomes].slice(0, OUTCOMES),
+  };
+}
 
 export function useTrainerData(set: SetId, userId: string | null) {
   const [stats, setStats] = useState<Map<string, CaseStats>>(new Map());
@@ -33,17 +57,16 @@ export function useTrainerData(set: SetId, userId: string | null) {
           .order("created_at", { ascending: false }).limit(5000),
       ]);
       const m = new Map<string, CaseStats>();
-      const get = (id: string) => m.get(id) ?? (m.set(id, { ...EMPTY }), m.get(id)!);
-      const recent = new Map<string, number[]>();
-      for (const a of attempts ?? []) {
+      const get = (id: string) => m.get(id) ?? (m.set(id, { ...EMPTY, recent: [], outcomes: [] }), m.get(id)!);
+      for (const a of attempts ?? []) { // newest first
         const s = get(a.case_id);
         s.attempts++;
+        if (s.outcomes.length < OUTCOMES) s.outcomes.push(a.success);
         if (!a.success) continue;
         s.best = s.best === null ? a.time_ms : Math.min(s.best, a.time_ms);
-        const r = recent.get(a.case_id) ?? [];
-        if (r.length < 12) recent.set(a.case_id, [...r, a.time_ms]);
+        if (s.recent.length < RECENT) s.recent.push(a.time_ms);
       }
-      for (const [id, r] of recent) get(id).ao12 = r.reduce((x, y) => x + y, 0) / r.length;
+      for (const s of m.values()) s.ao12 = mean12(s.recent);
       for (const p of prefs ?? []) Object.assign(get(p.case_id), { status: p.status as Status, alg: p.alg });
       if (alive) {
         setStats(m);
@@ -80,7 +103,11 @@ export function useTrainerData(set: SetId, userId: string | null) {
     return null;
   }, [set]);
 
-  return { stats, loaded, setStatus, setAlg };
+  /** Count an attempt from this session right away (the drill also saves it with recordAttempt). */
+  const addAttempt = useCallback((caseId: string, timeMs: number, success: boolean) =>
+    setStats((prev) => new Map(prev).set(caseId, withAttempt(prev.get(caseId) ?? EMPTY, timeMs, success))), []);
+
+  return { stats, loaded, setStatus, setAlg, addAttempt };
 }
 
 /** Record one drill attempt (signed in only). */

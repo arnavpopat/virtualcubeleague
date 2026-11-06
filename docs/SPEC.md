@@ -236,8 +236,17 @@ attempts, learning status and their own algorithms.
 - **Cross trainer:** white on the bottom, or color neutral (any cross; shows which color was
   best). Your moves (half-turn metric, keyboard quarter turns merged) against the optimal cross
   from the engine, and the optimal solution. Inspection on by default.
-- Not yet (premium): smart mode (weighted toward weak cases), per-case history charts, "seen
-  in N of your real solves".
+- **Premium** (§ 2.8; the pages decide on the server, free players get a link to `/premium`):
+  - **Smart mode** in drills: each next case is picked at random, weighted
+    `1 + z(avg) + 2·fail rate + (learning ? 1 : 0)`, clamped to [0.25, 4]. `avg` is the
+    average of the last 12 successful attempts and `z` compares it with the other drilled
+    cases (untried: 0); the fail rate is over the last 12 attempts; the bonus is for cases
+    marked "learning". Attempts in the session count at once, and the case just drilled never
+    comes straight back (unless it's the only one).
+  - **History:** a sparkline of your last 20 times on each tile, and in the case panel a chart
+    of every attempt with ao5 / ao12 (each once there are enough attempts).
+  - **Seen in your real solves** (OLL / PLL): "Seen in N of your real solves, avg X.XX" from
+    `solve_analysis` (the average over the most recent 1000).
 
 ### 2.8 Premium
 An optional subscription: **$2.99/month or $19.99/year** (Stripe Checkout; prices live in
@@ -249,8 +258,8 @@ stats and replays stay free.
   submit (`src/engine/analysis.ts`), free or premium, so upgrading unlocks the whole history.
   Free players get counts only (`analysis_teaser`).
 - Today: the **Supporter badge** (profile, leaderboards, match results), the **CFOP
-  breakdown**, **Move log** and **stage splits** (§ 2.6). Coming: smart trainer mode (Phase 12
-  premium).
+  breakdown**, **Move log** and **stage splits** (§ 2.6), and in the trainer **smart mode**,
+  **case history** and **seen in your real solves** (§ 2.7).
 - The Move log view needs only the move log, which the replay already has; pages render it
   only when the server says the viewer has Premium (`analysis_teaser().premium`). Stage
   grouping in it comes from `solve_analysis`, so it's gated by RLS like the breakdown.

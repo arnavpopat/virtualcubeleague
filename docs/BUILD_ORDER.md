@@ -133,7 +133,9 @@ Order agreed: 16 → 14 → 15 → 17 → 11 (free) → 9 → 12 → 10 / 11 (pr
 - **Phase 12 — Trainer.** Done: migration `20261030000000_trainer`, `tests/db/trainer_test.sql`,
   `tests/e2e/trainer.spec.ts`, `src/lib/trainer/`, `/trainer` pages, `CaseDiagram`,
   `POST /api/trainer/alg`, `SolveSession.startFrom` (state + custom done check, optional
-  inspection). Smart mode and history charts wait for Phase 10 (premium).
+  inspection). Premium extras (after Phase 10): smart mode (`src/lib/trainer/smart.ts`), tile
+  sparklines and the case history chart (`CaseHistory`, `Sparkline`), "seen in N of your real
+  solves"; `tests/lib/trainerSmart.test.ts`, `tests/e2e/trainerPremium.spec.ts`. No schema change.
 - **Phase 11 (free part) — Stats.** Done: `/stats`, `/stats/history` (+ CSV), `/stats/solve/[id]`,
   `/stats/ranked`; `src/lib/stats/` (WCA averages in a Web Worker, ranked bands/margins),
   `TrendChart`. No schema change.

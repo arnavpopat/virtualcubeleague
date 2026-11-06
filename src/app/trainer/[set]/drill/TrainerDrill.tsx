@@ -4,6 +4,8 @@
 // pool runs out), each from its drill state; the timer starts on the first turn; done when the
 // case is solved. Then time and moves, the algorithm, and on to the next one. Esc puts the same
 // case back the way it started (nothing recorded), during a case or after one to retry it.
+// Smart mode (premium; the page decides on the server whether to offer it) picks each case
+// weighted toward your slow, failed and learning ones instead.
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CubeStage } from "@/components/CubeStage";
@@ -13,7 +15,8 @@ import type { Case } from "@/engine/cases/types";
 import { formatTime } from "@/lib/format";
 import type { SolvePhase, SolveResult } from "@/lib/solve/session";
 import { type CaseSetId, Pool, SETS, drillDone, drillState } from "@/lib/trainer/sets";
-import { recordAttempt, useTrainerData } from "@/lib/trainer/useTrainerData";
+import { smartWeights, weightedPick } from "@/lib/trainer/smart";
+import { EMPTY, failRate, recordAttempt, useTrainerData } from "@/lib/trainer/useTrainerData";
 import { useSettings } from "@/lib/useSettings";
 import { btn, pill } from "@/components/ui";
 
@@ -24,9 +27,11 @@ interface Done {
   success: boolean;
 }
 
-export function TrainerDrill({ set, ids, userId }: { set: CaseSetId; ids: string[]; userId: string | null }) {
+export function TrainerDrill({ set, ids, userId, premium }: { set: CaseSetId; ids: string[]; userId: string | null; premium: boolean }) {
   const { settings } = useSettings();
-  const { stats } = useTrainerData(set, userId);
+  const { stats, addAttempt } = useTrainerData(set, userId);
+  const statsRef = useRef(stats);
+  statsRef.current = stats;
   const surface = useRef<SolveSurfaceHandle>(null);
   const cases = useMemo(() => SETS[set].cases.filter((c) => ids.includes(c.id)), [set, ids]);
   const pool = useMemo(() => new Pool(cases), [cases]);
@@ -37,17 +42,29 @@ export function TrainerDrill({ set, ids, userId }: { set: CaseSetId; ids: string
   const [showAlg, setShowAlg] = useState(false);
   const [inspect, setInspect] = useState(false);
   const [auto, setAuto] = useState(true);
+  const [smart, setSmart] = useState(false);
   const startState = useRef<CubeState | null>(null);
+  const currentId = useRef<string | undefined>(undefined);
 
   const algFor = (c: Case) => stats.get(c.id)?.alg ?? c.algs[0];
 
   const next = useCallback(() => {
-    const c = pool.next();
+    let c: Case;
+    if (smart && premium) {
+      const of = (id: string) => statsRef.current.get(id) ?? EMPTY;
+      const drilled = cases.map((x) => x.id);
+      const weights = smartWeights(drilled, (id) => ({ mean: of(id).ao12, failRate: failRate(of(id)), learning: of(id).status === "learning" }));
+      const id = weightedPick(drilled, weights, Math.random, currentId.current);
+      c = cases.find((x) => x.id === id)!;
+    } else {
+      c = pool.next();
+    }
+    currentId.current = c.id;
     setCurrent(c);
     setLast(null);
     startState.current = drillState(set, c);
     surface.current?.startFrom(startState.current, (s) => drillDone(set, s), inspect);
-  }, [pool, set, inspect]);
+  }, [pool, set, inspect, smart, premium, cases]);
 
   const restart = useCallback(() => {
     if (!startState.current) return;
@@ -76,8 +93,9 @@ export function TrainerDrill({ set, ids, userId }: { set: CaseSetId; ids: string
   const finish = useCallback((d: Done) => {
     setLast(d);
     setHistory((h) => [d, ...h].slice(0, 50));
+    addAttempt(d.c.id, d.timeMs, d.success);
     void recordAttempt(userId, { case_set: set, case_id: d.c.id, time_ms: d.timeMs, moves: d.moves, success: d.success });
-  }, [userId, set]);
+  }, [userId, set, addAttempt]);
 
   const onFinish = useCallback((r: SolveResult) => {
     if (!current) return;
@@ -101,7 +119,7 @@ export function TrainerDrill({ set, ids, userId }: { set: CaseSetId; ids: string
   }, [last, auto, next]);
 
   return (
-    <div className="flex w-full flex-col items-center gap-5" data-testid="drill" data-case={current?.id ?? ""} data-state={last ? "done" : phase}>
+    <div className="flex w-full flex-col items-center gap-5" data-testid="drill" data-case={current?.id ?? ""} data-smart={smart && premium} data-state={last ? "done" : phase}>
       <CubeStage
         top={
           <div className="flex w-full flex-wrap items-center justify-between gap-2">
@@ -114,6 +132,16 @@ export function TrainerDrill({ set, ids, userId }: { set: CaseSetId; ids: string
               <button className={pill(showAlg, "px-3 py-1 text-xs")} aria-pressed={showAlg} onClick={() => setShowAlg(!showAlg)}>Show alg</button>
               <button className={pill(inspect, "px-3 py-1 text-xs")} aria-pressed={inspect} onClick={() => setInspect(!inspect)}>15s inspection</button>
               <button className={pill(auto, "px-3 py-1 text-xs")} aria-pressed={auto} onClick={() => setAuto(!auto)}>Auto-advance</button>
+              {premium ? (
+                <button
+                  className={pill(smart, "px-3 py-1 text-xs")} aria-pressed={smart} onClick={() => setSmart(!smart)} data-testid="smart-toggle"
+                  title="Pick cases weighted toward the ones you're slow at, fail, or are learning"
+                >
+                  Smart
+                </button>
+              ) : (
+                <Link className={pill(false, "px-3 py-1 text-xs")} href="/premium" data-testid="smart-locked">Smart · Premium</Link>
+              )}
             </div>
           </div>
         }

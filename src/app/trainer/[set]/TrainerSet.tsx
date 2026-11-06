@@ -1,15 +1,19 @@
 "use client";
 
 // One case set (new_docs/SPEC_2.md § 3.5-3.6): every case with its diagram, your numbers and
-// learning status, tinted by your average time (fast to slow); pick cases and drill them.
+// learning status, tinted by your average time (fast to slow); pick cases and drill them. With
+// Premium (decided on the server), each tile also shows the trend of your recent times, and the
+// case panel your full history.
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { CaseDiagram } from "@/components/CaseDiagram";
+import { Sparkline } from "@/components/Sparkline";
 import { formatTime } from "@/lib/format";
 import { type CaseSetId, SETS, caseState } from "@/lib/trainer/sets";
 import { type CaseStats, EMPTY, type Status, useTrainerData } from "@/lib/trainer/useTrainerData";
 import { useSettings } from "@/lib/useSettings";
-import { btn, card, input, pill, select } from "@/components/ui";
+import { btn, card, pill, select } from "@/components/ui";
+import { CasePanel } from "./CasePanel";
 
 const STATUS: { id: Status | "all"; label: string }[] = [
   { id: "all", label: "All" },
@@ -20,7 +24,7 @@ const STATUS: { id: Status | "all"; label: string }[] = [
 // Sequential tint (one hue, light to dark) for average time, quintiles of your own cases.
 const TINT = [8, 16, 26, 38, 52];
 
-export function TrainerSet({ set, userId }: { set: CaseSetId; userId: string | null }) {
+export function TrainerSet({ set, userId, premium }: { set: CaseSetId; userId: string | null; premium: boolean }) {
   const { settings } = useSettings();
   const { stats, setStatus, setAlg } = useTrainerData(set, userId);
   const cases = SETS[set].cases;
@@ -107,6 +111,7 @@ export function TrainerSet({ set, userId }: { set: CaseSetId; userId: string | n
               <p className="font-mono text-[11px] text-muted tabular-nums">
                 {st.attempts ? `${st.best !== null ? formatTime(st.best) : "–"} · ao12 ${st.ao12 !== null ? formatTime(Math.round(st.ao12)) : "–"} · ${st.attempts}×` : "not tried"}
               </p>
+              {premium && <Sparkline values={[...st.recent].reverse()} label={`${c.name}: your last ${st.recent.length} times`} />}
               {userId && (
                 <select
                   value={st.status} onChange={(e) => setStatus(c.id, e.target.value as Status)} aria-label={`${c.name} status`}
@@ -132,38 +137,7 @@ export function TrainerSet({ set, userId }: { set: CaseSetId; userId: string | n
         </div>
       )}
 
-      {open && <CasePanel key={open} set={set} id={open} stats={of(open)} canSave={Boolean(userId)} onSave={setAlg} onClose={() => setOpen(null)} />}
+      {open && <CasePanel key={open} set={set} id={open} stats={of(open)} userId={userId} premium={premium} onSave={setAlg} onClose={() => setOpen(null)} />}
     </div>
-  );
-}
-
-function CasePanel({ set, id, stats, canSave, onSave, onClose }: {
-  set: CaseSetId; id: string; stats: CaseStats; canSave: boolean;
-  onSave: (id: string, alg: string) => Promise<string | null>; onClose: () => void;
-}) {
-  const c = SETS[set].cases.find((x) => x.id === id)!;
-  const [draft, setDraft] = useState(stats.alg ?? "");
-  const [msg, setMsg] = useState<string | null>(null);
-  const save = async () => setMsg((await onSave(id, draft)) ?? (draft.trim() ? "Saved: it solves the case." : "Cleared."));
-  return (
-    <section className={`${card} sticky bottom-4 flex flex-col gap-3 p-5 shadow-lg`} data-testid="case-panel">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-lg font-semibold">{c.name} <span className="text-sm font-normal text-muted">· {c.group}</span></h2>
-        <button className={btn("ghost", "sm")} onClick={onClose}>Close</button>
-      </div>
-      <ul className="flex flex-col gap-1 font-mono text-sm">
-        {c.algs.map((a) => <li key={a}>{a}</li>)}
-      </ul>
-      {canSave && (
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Your own algorithm (checked before saving)"
-            className={`${input} min-w-0 flex-1 font-mono`} aria-label="Your algorithm" data-testid="own-alg"
-          />
-          <button className={btn("secondary", "md")} onClick={save} data-testid="own-alg-save">Save</button>
-        </div>
-      )}
-      {msg && <p className="text-sm" data-testid="own-alg-msg">{msg}</p>}
-    </section>
   );
 }
