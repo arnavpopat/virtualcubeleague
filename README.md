@@ -1,9 +1,5 @@
 # VirtualCubeLeague — project docs
 
-Drop this folder's contents into the root of your new project, open Claude Code
-there, and say:
-
-> Read CLAUDE.md and the docs it references, then start Phase 0 of docs/BUILD_ORDER.md.
 
 Files:
 - CLAUDE.md                 Claude Code's standing instructions
