@@ -40,10 +40,10 @@ export default function RootLayout({
       </head>
       {/* Browser extensions (e.g. Grammarly) add attributes to <body> before React loads. */}
       <body className={`${geistSans.variable} ${geistMono.variable} min-h-screen antialiased`} suppressHydrationWarning>
-        <header className="sticky top-0 z-30 border-b border-line bg-bg/85 backdrop-blur-md">
-          <nav className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2 text-sm sm:h-14 sm:flex-nowrap sm:gap-x-4 sm:py-0">
-            <Link href="/" className="mr-2 flex shrink-0 items-center gap-2 font-semibold tracking-tight transition-opacity active:opacity-70">
-              <Logo size={30} />
+        <header className="sticky top-0 z-30 border-b border-line bg-bg/75 backdrop-blur-xl backdrop-saturate-150">
+          <nav className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2 text-sm sm:h-14 sm:flex-nowrap sm:gap-x-3 sm:py-0">
+            <Link href="/" className="mr-3 flex shrink-0 items-center gap-2.5 text-[15px] font-semibold tracking-[-0.02em] transition-opacity hover:opacity-80 active:opacity-60">
+              <Logo size={26} />
               <span className="hidden sm:inline">VirtualCubeLeague</span>
             </Link>
             <NavLinks />
@@ -52,11 +52,12 @@ export default function RootLayout({
           </nav>
         </header>
         <main>{children}</main>
-        <footer className="mx-auto mt-16 flex max-w-6xl items-center gap-5 border-t border-line px-4 py-8 text-xs text-muted">
-          <span>© VirtualCubeLeague</span>
-          {premiumEnabled() && <Link href="/premium" className="hover:text-fg">Premium</Link>}
-          <Link href="/privacy" className="hover:text-fg">Privacy</Link>
-          <Link href="/terms" className="hover:text-fg">Terms</Link>
+        <footer className="mx-auto mt-24 flex max-w-6xl items-center gap-6 border-t border-line px-4 py-8 text-xs text-muted">
+          <span className="flex items-center gap-2"><Logo size={14} />© VirtualCubeLeague</span>
+          <span className="flex-1" />
+          {premiumEnabled() && <Link href="/premium" className="transition-colors hover:text-fg">Premium</Link>}
+          <Link href="/privacy" className="transition-colors hover:text-fg">Privacy</Link>
+          <Link href="/terms" className="transition-colors hover:text-fg">Terms</Link>
         </footer>
         <ResultToasts />
       </body>
