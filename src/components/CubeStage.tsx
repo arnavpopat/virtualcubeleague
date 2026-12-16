@@ -22,13 +22,26 @@ interface Props {
   below?: ReactNode;
 }
 
+/**
+ * The element's top in the page, from layout alone. getBoundingClientRect() would include
+ * transforms, such as the route's fade-up (.page-enter starts 6px low): a fit during it would size
+ * the stage short, and nothing resizes when the animation ends to fit it again.
+ */
+function layoutTop(el: HTMLElement): number {
+  let y = 0;
+  for (let n: HTMLElement | null = el; n; n = n.offsetParent as HTMLElement | null) {
+    y += n.offsetTop + (n.offsetParent?.clientTop ?? 0);
+  }
+  return y;
+}
+
 export function CubeStage({ top, scramble, children, below }: Props) {
   const ref = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
     const el = ref.current!;
     const fit = () => {
-      const y = el.getBoundingClientRect().top + window.scrollY;
+      const y = layoutTop(el);
       el.style.height = `${Math.max(MIN_HEIGHT, Math.floor(window.innerHeight - y - BOTTOM_GAP))}px`;
     };
     fit();
