@@ -53,13 +53,11 @@ test.afterAll(async () => {
   for (const id of users) await admin.auth.admin.deleteUser(id);
 });
 
-test("guest plays the Daily Scramble: no account, result, share text, leaderboard as Guest", async ({ browser }) => {
+test("guest plays the Daily Scramble from the landing page: no account, result, share text, leaderboard as Guest", async ({ browser }) => {
   test.setTimeout(60_000);
   const page = await (await browser.newContext()).newPage();
-  await page.goto("/");
-  await expect(page.getByTestId("landing-daily")).toContainText("Daily Scramble #");
-  await page.getByTestId("landing-daily").click();
-  await page.waitForURL("**/daily/scramble");
+  await page.goto("/"); // the landing page is today's Daily Scramble
+  await expect(page.getByTestId("daily-context")).toContainText("Daily Scramble #");
 
   await playAttempt(page); // Start creates the guest session first
   const result = page.getByTestId("daily-result");

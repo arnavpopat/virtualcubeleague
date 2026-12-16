@@ -24,7 +24,8 @@ import { btn, card } from "@/components/ui";
 import { ShareButton } from "@/components/ShareButton";
 import { ShareBox } from "../ShareBox";
 
-interface Props {
+/** Today's event and the viewer's progress on it (see loadDailyPlay). */
+export interface DailyPlayData {
   kind: DailyKind;
   event: { id: string; number: number };
   session: "none" | "guest" | "account";
@@ -38,12 +39,17 @@ interface Props {
   /** This result's public share page (/share/daily/...), once there is a result. */
   sharePath: string | null;
   board: ReactNode;
+}
+
+interface Props extends DailyPlayData {
   /** The page header (title, blurb, countdown): above everything, or under the cube while playing. */
   header: ReactNode;
   title: string;
+  /** Other things to do (the landing page's Ranked / Solo): under Start, hidden mid-solve. */
+  actions?: ReactNode;
 }
 
-export function DailyPlay({ kind, event, session, attempts, unfinished, rank, total, ao12, streak, sharePath, board, header, title }: Props) {
+export function DailyPlay({ kind, event, session, attempts, unfinished, rank, total, ao12, streak, sharePath, board, header, title, actions }: Props) {
   const router = useRouter();
   const { settings } = useSettings();
   const hydrated = useHydrated();
@@ -196,6 +202,7 @@ export function DailyPlay({ kind, event, session, attempts, unfinished, rank, to
                     </p>
                   </div>
                 )}
+                {actions && stage === "ready" && actions}
               </>
             }
           >
@@ -207,6 +214,7 @@ export function DailyPlay({ kind, event, session, attempts, unfinished, rank, to
       ) : (
         <>
           {header}
+          {actions}
           {attemptsRow}
         </>
       )}
