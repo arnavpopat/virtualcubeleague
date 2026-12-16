@@ -347,7 +347,7 @@ The async format makes cheating easy if unchecked. Minimum at launch:
 
 | Route | Purpose |
 |---|---|
-| `/` | Landing: today's Daily Scramble ready to play (one attempt, no account), Ranked / Solo under Start, features and boards below |
+| `/` | Landing + quick Solo demo cube |
 | `/solo` | Solo mode |
 | `/ranked` | Queue button, pending matches, recent results |
 | `/ranked/m/[id]` | A single match: start → solve → result → replay |

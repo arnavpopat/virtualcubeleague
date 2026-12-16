@@ -58,16 +58,20 @@ test("touch-only devices see 'desktop keyboard required' until they confirm a ke
   await ctx.close();
 });
 
-test("landing page: today's Daily Scramble, ready to play; Ranked and Solo under Start", async ({ page }) => {
-  const { error } = await admin.rpc("ensure_daily_events");
-  if (error) throw error;
+test("landing page: the demo cube solves itself; signed-out CTA", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByTestId("daily-context")).toContainText("Daily Scramble #");
-  await expect(page.locator("[data-cube-stage] canvas")).toBeVisible();
-  await expect(page.getByTestId("daily-start")).toBeEnabled();
   await expect(page.getByTestId("cta-primary")).toHaveText("Play ranked (account required)");
   await expect(page.getByTestId("cta-primary")).toHaveAttribute("href", "/login?next=/ranked");
-  await expect(page.getByTestId("landing-actions").getByRole("link", { name: "Practice solo" })).toHaveAttribute("href", "/solo");
+  const demo = page.getByTestId("demo-cube");
+  await expect(demo).toHaveAttribute("data-state", "solving", { timeout: 10_000 });
+  await expect(demo).toHaveAttribute("data-state", "solved", { timeout: 20_000 });
+  await expect(demo).toHaveAttribute("data-state", "scrambled", { timeout: 10_000 }); // and on to the next one
+});
+
+test("landing page: reduced motion shows a still cube", async ({ browser }) => {
+  const page = await (await browser.newContext({ reducedMotion: "reduce" })).newPage();
+  await page.goto("/");
+  await expect(page.getByTestId("demo-cube")).toHaveAttribute("data-state", "still");
 });
 
 test("admin: hidden from others; an admin reviews a flagged solve with its replay", async ({ browser, page }) => {
