@@ -4,7 +4,7 @@ import { eventForDay, leaderboard } from "@/lib/daily/data";
 import { createClient } from "@/lib/supabase/server";
 import { DemoCubeLazy } from "./_landing/DemoCubeLazy";
 import { Crown } from "@/components/icons";
-import { btn, card, notice } from "@/components/ui";
+import { btn, notice } from "@/components/ui";
 
 const FEATURES: { title: string; body: string }[] = [
   {
@@ -41,46 +41,23 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
       )}
 
       <section className="grid items-center gap-10 lg:grid-cols-[1fr_minmax(0,480px)]">
-        <div className="flex flex-col gap-6">
-          <span className="inline-flex w-fit items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-muted">
-            <span className="h-1.5 w-1.5 rounded-full bg-accent" />Ranked 1v1 · Glicko-2
-          </span>
-          <h1 className="text-[2.75rem] leading-[1.05] sm:text-6xl">Head-to-head speedcubing, on your keyboard.</h1>
-          <p className="max-w-xl text-lg leading-relaxed text-muted">
-            Solve a virtual 3x3 with cstimer-style keys. Get matched by rating on the same scramble, race friends live,
-            and climb the leaderboard.
-          </p>
+        <div className="flex flex-col gap-8">
+          <div className="flex flex-col gap-4">
+            <h1 className="text-[2.75rem] leading-[1.05] sm:text-6xl">Head-to-head speedcubing, on your keyboard.</h1>
+            <p className="text-lg text-muted">Matched by rating, same scramble. Or race a friend live.</p>
+          </div>
           <div className="flex flex-wrap gap-3">
-            {signedIn ? (
-              <>
-                <Link href="/ranked" className={btn("ranked", "lg")} data-testid="cta-primary"><Crown />Play ranked</Link>
-                <Link href="/solo" className={btn("secondary", "lg")}>Practice solo</Link>
-              </>
-            ) : (
-              <>
-                <Link href="/login?next=/ranked" className={btn("ranked", "lg")} data-testid="cta-primary">
-                  <Crown />Play ranked <span className="text-sm font-normal opacity-75">(account required)</span>
-                </Link>
-                <Link href="/solo" className={btn("secondary", "lg")}>Practice solo</Link>
-              </>
-            )}
+            <Link href={signedIn ? "/ranked" : "/login?next=/ranked"} className={btn("ranked", "lg")} data-testid="cta-primary">
+              <Crown />Play ranked
+            </Link>
+            <Link href="/solo" className={btn("secondary", "lg")}>Practice solo</Link>
           </div>
           {daily && (
-            <Link
-              href="/daily/scramble" data-testid="landing-daily"
-              className={`${card} group flex items-center justify-between gap-4 p-5 transition-[border-color,transform,box-shadow] duration-300 ease-fluid hover:-translate-y-0.5 hover:border-line-strong hover:shadow-lg active:scale-[0.99]`}
-            >
-              <span className="flex flex-col gap-0.5">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-accent">Today</span>
-                <span className="text-lg font-semibold">Daily Scramble #{daily.number}</span>
-                <span className="text-sm text-muted">
-                  One scramble for everyone, one attempt. No account needed.{played > 0 && ` ${played} played so far.`}
-                </span>
-              </span>
-              <span className={btn("accent", "md", "shrink-0")}>Play</span>
+            <Link href="/daily/scramble" data-testid="landing-daily" className="group w-fit text-sm text-muted transition-colors hover:text-fg">
+              Today&apos;s Daily Scramble #{daily.number}{played > 0 && ` · ${played} played`}
+              <span className="ml-1 inline-block transition-transform duration-300 ease-fluid group-hover:translate-x-0.5">→</span>
             </Link>
           )}
-          <p className="text-sm text-muted">Free. Desktop keyboard required to play.</p>
         </div>
         <DemoCubeLazy />
       </section>

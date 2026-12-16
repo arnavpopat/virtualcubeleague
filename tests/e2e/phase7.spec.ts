@@ -60,7 +60,7 @@ test("touch-only devices see 'desktop keyboard required' until they confirm a ke
 
 test("landing page: the demo cube solves itself; signed-out CTA", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByTestId("cta-primary")).toHaveText("Play ranked (account required)");
+  await expect(page.getByTestId("cta-primary")).toHaveText("Play ranked");
   await expect(page.getByTestId("cta-primary")).toHaveAttribute("href", "/login?next=/ranked");
   const demo = page.getByTestId("demo-cube");
   await expect(demo).toHaveAttribute("data-state", "solving", { timeout: 10_000 });
