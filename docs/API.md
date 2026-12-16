@@ -145,10 +145,19 @@ Response: `{ solve: { id, time_ms, qtm, tps } }` (the id lets Solo offer a chall
 
 ### Auth routes
 `/login` signs in with email + password (`signInWithPassword`), registers with
-`signUp` (username in `options.data`), and offers Google (`signInWithOAuth`,
-shown only when the provider is enabled per `/auth/v1/settings`). RPC
+`signUp` (username in `options.data`), and offers Google (shown only when the
+provider is enabled per `/auth/v1/settings`). RPC
 `username_available(p_username)` (anon OK) backs the live username check.
-- `GET /auth/callback?code=…&next=…`: PKCE landing for Google sign-in.
+Google sign-in uses Google's own button (Google Identity Services, popup) when
+`NEXT_PUBLIC_GOOGLE_CLIENT_ID` is set, so the account chooser names our domain
+rather than the Supabase project's; the ID token goes to `signInWithIdToken`
+with a hashed nonce. Without the client ID, or if Google's script fails to load,
+it falls back to `signInWithOAuth` (Supabase's hosted redirect flow).
+The client ID's Authorized JavaScript origins in Google Cloud must list every
+origin that shows the button (production, `http://localhost:3100`, previews).
+- `GET /auth/signed-in?next=…`: after Google's button signs in in the browser;
+  sends accounts without a username to onboarding.
+- `GET /auth/callback?code=…&next=…`: PKCE landing for the Google redirect fallback.
 - Emailed links (sign-up confirmation, password reset) go to `/auth/confirm`.
   With Supabase's default templates they carry a PKCE `?code=` (works in the
   browser that asked; elsewhere the page says the email is confirmed and asks
