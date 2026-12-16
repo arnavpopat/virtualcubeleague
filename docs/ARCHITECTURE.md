@@ -295,6 +295,9 @@ playback rate. No extra data stored.
 - The `solves.flags` column for anti-cheat review (not client-readable);
   `/admin` reads recent flagged solves with the service-role client and
   shows them with replay.
+- Vercel Web Analytics (`<Analytics />` in the root layout): cookieless page
+  views and visitors, enabled per project in the Vercel dashboard; disclosed in
+  the privacy policy.
 - PostHog (optional, phase 8) for funnel: landing → solo solve → signup →
   first ranked.
 

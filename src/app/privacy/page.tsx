@@ -73,12 +73,17 @@ export default function PrivacyPage() {
         We use cookies only to keep you signed in. Your browser&apos;s local storage holds your settings and solo practice
         session. We don&apos;t use advertising or tracking cookies.
       </p>
+      <p>
+        We count page views with Vercel Web Analytics, which uses no cookies and doesn&apos;t identify you: it records the
+        page, referrer, browser, device type and country, and tells visits apart with an anonymous hash that resets
+        every day.
+      </p>
 
       <h2>Services we rely on</h2>
       <p>These providers process data on our behalf, only to run the service:</p>
       <ul>
         <li><strong>Supabase</strong>: database and authentication (data stored in the United States).</li>
-        <li><strong>Vercel</strong>: website hosting.</li>
+        <li><strong>Vercel</strong>: website hosting and cookieless page-view analytics.</li>
         <li><strong>Resend</strong>: sending account emails.</li>
         <li><strong>Google</strong>: only if you choose &quot;Continue with Google&quot;.</li>
         <li><strong>Stripe</strong>: payments and subscriptions, only if you subscribe to Premium. Stripe handles your card details under its own privacy policy.</li>

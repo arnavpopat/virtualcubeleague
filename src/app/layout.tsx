@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Analytics } from "@vercel/analytics/next";
 import Link from "next/link";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Logo } from "@/components/icons";
@@ -60,6 +61,8 @@ export default function RootLayout({
           <Link href="/terms" className="transition-colors hover:text-fg">Terms</Link>
         </footer>
         <ResultToasts />
+        {/* Vercel Web Analytics: cookieless page views (see the privacy policy). */}
+        <Analytics />
       </body>
     </html>
   );
