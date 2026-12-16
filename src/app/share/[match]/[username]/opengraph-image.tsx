@@ -14,9 +14,9 @@ export default async function Image({ params }: { params: Promise<{ match: strin
   const delta = r ? Math.round(r.ratingAfter) - Math.round(r.ratingBefore) : 0;
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", background: "#262624", color: "#f1efe7", padding: 72, fontFamily: "sans-serif" }}>
+      <div style={{ width: "100%", height: "100%", display: "flex", background: "#09090b", color: "#ededef", padding: 72, fontFamily: "sans-serif" }}>
         <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", flex: 1 }}>
-          <div style={{ fontSize: 30, color: "#a7a399" }}>VirtualCubeLeague · ranked</div>
+          <div style={{ fontSize: 30, color: "#8b8b94" }}>VirtualCubeLeague · ranked</div>
           <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
             <div style={{ fontSize: 54, fontWeight: 700 }}>{r ? headline(r) : "Head-to-head speedcubing"}</div>
             {r && <div style={{ fontSize: 120, fontWeight: 700, letterSpacing: -2 }}>{r.timeMs != null ? formatTime(r.timeMs) : "DNF"}</div>}
@@ -27,7 +27,7 @@ export default async function Image({ params }: { params: Promise<{ match: strin
               </div>
             )}
           </div>
-          <div style={{ fontSize: 28, color: "#a7a399" }}>
+          <div style={{ fontSize: 28, color: "#8b8b94" }}>
             {r ? `vs a ${Math.round(r.opponentRating)}-rated ${r.vsGhost ? "ghost" : "opponent"} · virtualcubeleague.com` : "virtualcubeleague.com"}
           </div>
         </div>

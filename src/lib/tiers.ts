@@ -10,7 +10,7 @@ export interface Tier {
 }
 
 export const TIERS: Tier[] = [
-  { name: "Beginner", floor: -Infinity, light: "#6b6860", dark: "#a7a399" },
+  { name: "Beginner", floor: -Infinity, light: "#6b6b74", dark: "#8b8b94" },
   { name: "Novice", floor: 1000, light: "#2e7d4a", dark: "#6cc287" },
   { name: "Intermediate", floor: 1200, light: "#2563b8", dark: "#6aa8ec" },
   { name: "Skilled", floor: 1400, light: "#6a4fc4", dark: "#a693ee" },

@@ -17,14 +17,14 @@ export default async function Image({ params }: { params: Promise<{ code: string
   const c = Array.isArray(data) ? data[0] : null;
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", background: "#262624", color: "#f1efe7", padding: 72, fontFamily: "sans-serif" }}>
+      <div style={{ width: "100%", height: "100%", display: "flex", background: "#09090b", color: "#ededef", padding: 72, fontFamily: "sans-serif" }}>
         <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", flex: 1 }}>
-          <div style={{ fontSize: 30, color: "#a7a399" }}>VirtualCubeLeague · challenge</div>
+          <div style={{ fontSize: 30, color: "#8b8b94" }}>VirtualCubeLeague · challenge</div>
           <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
             <div style={{ fontSize: 54, fontWeight: 700 }}>{c ? `${c.creator_username ?? "A player"} challenges you` : "A cube challenge"}</div>
             {c && <div style={{ fontSize: 120, fontWeight: 700, letterSpacing: -2 }}>{`Beat ${formatTime(c.creator_time_ms)}`}</div>}
           </div>
-          <div style={{ fontSize: 28, color: "#a7a399" }}>
+          <div style={{ fontSize: 28, color: "#8b8b94" }}>
             {c ? `Same scramble, one attempt · ${c.attempts} tried so far` : "virtualcubeleague.com"}
           </div>
         </div>

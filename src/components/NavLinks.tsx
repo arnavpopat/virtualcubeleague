@@ -14,7 +14,7 @@ const LINKS = [
 ];
 
 const item =
-  "inline-flex select-none items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm transition-[background-color,color,transform] duration-150 active:scale-[0.96]";
+  "inline-flex h-8 select-none items-center gap-1.5 rounded-md px-3 text-[13px] font-medium transition-[background-color,color,transform] duration-200 ease-fluid active:scale-[0.96]";
 
 /** Main nav; the current section is highlighted. On phones it wraps to its own row under the logo. */
 export function NavLinks() {
@@ -26,7 +26,7 @@ export function NavLinks() {
         return (
           <Link
             key={l.href} href={l.href} aria-current={active ? "page" : undefined}
-            className={`${item} ${active ? "bg-surface-2 font-medium text-fg" : "text-muted hover:bg-surface-2 hover:text-fg"}`}
+            className={`${item} ${active ? "bg-surface-2 text-fg" : "text-muted hover:text-fg"}`}
           >
             {l.crown && <Crown size={15} className={active ? "text-accent" : ""} />}
             {l.label}
