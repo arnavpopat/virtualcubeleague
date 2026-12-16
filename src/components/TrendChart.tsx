@@ -4,8 +4,9 @@
 // lines with gaps at DNF / not-yet-defined points, end dots with a surface ring and direct
 // labels, a legend, recessive grid, crosshair + tooltip on hover, arrow keys on focus, and a
 // table view. Long histories are thinned to at most MAX_POINTS for drawing; the readout and
-// the table use the real values.
-import { useId, useMemo, useRef, useState } from "react";
+// the table use the real values. Drawn at its real width (one viewBox unit = one CSS pixel), so
+// text stays readable on a phone.
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Avg } from "@/lib/stats/averages";
 import { formatTime } from "@/lib/format";
 import { ticks } from "@/lib/stats/ticks";
@@ -16,16 +17,18 @@ export interface TrendSeries {
   values: Avg[];
 }
 
-const W = 720;
 const H = 240;
 const PAD = { top: 16, right: 64, bottom: 26, left: 52 };
 const MAX_POINTS = 600;
 const COLORS = ["var(--series-1)", "var(--series-2)", "var(--series-3)"];
 const num = (v: Avg): number | null => (typeof v === "number" ? v : null);
 
-export function TrendChart({ series, title }: { series: TrendSeries[]; title: string }) {
+/** `unit` names the x-axis steps ("solve", "attempt"). */
+export function TrendChart({ series, title, unit = "solve" }: { series: TrendSeries[]; title: string; unit?: string }) {
   const [hover, setHover] = useState<number | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const [W, setW] = useState(720);
   const titleId = useId();
   const n = series[0]?.values.length ?? 0;
 
@@ -61,9 +64,18 @@ export function TrendChart({ series, title }: { series: TrendSeries[]; title: st
       labelY[order[j].k] = order[j].v;
     }
     return { t, x, y, paths, ends, labelY };
-  }, [series, n]);
+  }, [series, n, W]);
 
-  if (!geo) return <p className="text-sm text-muted">Averages appear after your first five solves.</p>;
+  const drawn = geo !== null;
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setW(Math.max(280, Math.round(e.contentRect.width))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [drawn]);
+
+  if (!geo) return <p className="text-sm text-muted">Averages appear after your first five {unit}s.</p>;
   const last = n - 1;
   const toIndex = (clientX: number) => {
     const box = svgRef.current!.getBoundingClientRect();
@@ -86,7 +98,7 @@ export function TrendChart({ series, title }: { series: TrendSeries[]; title: st
           </li>
         ))}
       </ul>
-      <div className="relative">
+      <div ref={box} className="relative">
         <svg
           ref={svgRef} viewBox={`0 0 ${W} ${H}`} role="img" aria-labelledby={titleId} tabIndex={0}
           className="w-full touch-none select-none outline-none focus-visible:ring-2 focus-visible:ring-[var(--series-1)]"
@@ -125,8 +137,8 @@ export function TrendChart({ series, title }: { series: TrendSeries[]; title: st
             const v = num(s.values[h]);
             return v === null ? null : <circle key={k} cx={geo.x(h)} cy={geo.y(v)} r={4.5} fill={COLORS[k]} stroke="var(--background)" strokeWidth={2} />;
           })}
-          <text x={PAD.left} y={H - 6} fontSize={11} fill="var(--text-secondary)">solve 1</text>
-          <text x={W - PAD.right} y={H - 6} fontSize={11} fill="var(--text-secondary)" textAnchor="end">solve {n}</text>
+          <text x={PAD.left} y={H - 6} fontSize={11} fill="var(--text-secondary)">{unit} 1</text>
+          <text x={W - PAD.right} y={H - 6} fontSize={11} fill="var(--text-secondary)" textAnchor="end">{unit} {n}</text>
         </svg>
         {h !== null && (
           <div
@@ -134,7 +146,7 @@ export function TrendChart({ series, title }: { series: TrendSeries[]; title: st
             style={{ left: `${(geo.x(h) / W) * 100}%`, transform: h > last / 2 ? "translateX(calc(-100% - 8px))" : "translateX(8px)" }}
             data-testid="trend-tooltip"
           >
-            <div className="mb-1 text-muted">solve {h + 1}</div>
+            <div className="mb-1 text-muted">{unit} {h + 1}</div>
             {series.map((s, k) => (
               <div key={s.label} className="flex items-center gap-2">
                 <span className="inline-block h-2 w-2 rounded-full" style={{ background: COLORS[k] }} />
@@ -148,11 +160,11 @@ export function TrendChart({ series, title }: { series: TrendSeries[]; title: st
         )}
       </div>
       <details className="text-sm">
-        <summary className="cursor-pointer text-muted">Show as table{tableStep > 1 ? ` (one row per ${tableStep} solves)` : ""}</summary>
+        <summary className="cursor-pointer text-muted">Show as table{tableStep > 1 ? ` (one row per ${tableStep} ${unit}s)` : ""}</summary>
         <table className="mt-2 w-full max-w-md tabular-nums">
           <thead>
             <tr className="text-left text-muted">
-              <th className="font-normal">Solve</th>
+              <th className="font-normal capitalize">{unit}</th>
               {series.map((s) => <th key={s.label} className="text-right font-normal">{s.label}</th>)}
             </tr>
           </thead>

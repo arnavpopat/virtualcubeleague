@@ -12,10 +12,13 @@ export default async function DrillPage({ params, searchParams }: { params: Prom
   const wanted = ((await searchParams).cases ?? "").split(",").filter(Boolean);
   const ids = SETS[set].cases.map((c) => c.id).filter((id) => !wanted.length || wanted.includes(id));
   if (!ids.length) notFound();
-  const { data: { user } } = await (await createClient()).auth.getUser();
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  // Smart mode is premium: offered only when the server says so.
+  const { data: premium } = user ? await supabase.rpc("has_premium", { p_user: user.id }) : { data: false };
   return (
     <div className="mx-auto flex max-w-4xl flex-col items-center gap-5 px-4 py-6">
-      <TrainerDrill set={set} ids={ids} userId={user?.id ?? null} />
+      <TrainerDrill set={set} ids={ids} userId={user?.id ?? null} premium={Boolean(premium)} />
     </div>
   );
 }
