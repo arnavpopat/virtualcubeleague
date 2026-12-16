@@ -148,15 +148,21 @@ Response: `{ solve: { id, time_ms, qtm, tps } }` (the id lets Solo offer a chall
 `signUp` (username in `options.data`), and offers Google (shown only when the
 provider is enabled per `/auth/v1/settings`). RPC
 `username_available(p_username)` (anon OK) backs the live username check.
-Google sign-in uses Google's own button (Google Identity Services, popup) when
-`NEXT_PUBLIC_GOOGLE_CLIENT_ID` is set, so the account chooser names our domain
-rather than the Supabase project's; the ID token goes to `signInWithIdToken`
-with a hashed nonce. Without the client ID, or if Google's script fails to load,
-it falls back to `signInWithOAuth` (Supabase's hosted redirect flow).
-The client ID's Authorized JavaScript origins in Google Cloud must list every
-origin that shows the button (production, `http://localhost:3100`, previews).
-- `GET /auth/signed-in?next=…`: after Google's button signs in in the browser;
-  sends accounts without a username to onboarding.
+Google sign-in uses our own button when `NEXT_PUBLIC_GOOGLE_CLIENT_ID` is set: it
+sends the browser to Google's sign-in page (OpenID Connect, `response_type=id_token`,
+`prompt=select_account`) with the redirect URI `<origin>/auth/google`, so Google's
+account chooser names our domain rather than the Supabase project's. A per-tab state
+and nonce live in `sessionStorage` (`src/lib/googleIdentity.ts`); Google gets the
+SHA-256 of the nonce, Supabase the raw one. No client secret is involved. Without the
+client ID it falls back to `signInWithOAuth` (Supabase's hosted redirect flow).
+The OAuth client's Authorized redirect URIs in Google Cloud must list
+`<origin>/auth/google` for every origin that shows the button (production, www,
+`virtualcubeleague.vercel.app`, `http://localhost:3100`).
+- `/auth/google` (page): reads the ID token from the URL fragment, checks the
+  state, calls `signInWithIdToken`, then goes to `/auth/signed-in`; anything off
+  goes to `/login?error=google`.
+- `GET /auth/signed-in?next=…`: after a browser-side sign-in (Google); sends
+  accounts without a username to onboarding.
 - `GET /auth/callback?code=…&next=…`: PKCE landing for the Google redirect fallback.
 - Emailed links (sign-up confirmation, password reset) go to `/auth/confirm`.
   With Supabase's default templates they carry a PKCE `?code=` (works in the

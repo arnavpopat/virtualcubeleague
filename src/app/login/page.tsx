@@ -25,6 +25,11 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           That link is invalid or expired. Try again.
         </p>
       )}
+      {error === "google" && (
+        <p className={noticeBox("error")} data-testid="google-error">
+          Google sign-in didn&apos;t go through. Try again.
+        </p>
+      )}
       {notice === "confirmed" && (
         <p className={noticeBox("success")} data-testid="login-notice">
           Your email is confirmed. Sign in to continue.
@@ -41,8 +46,13 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         </p>
       )}
       {settings.google && (
-        <div className="mx-auto w-full max-w-sm">
+        <div className="mx-auto flex w-full max-w-sm flex-col gap-8">
           <GoogleButton next={next} />
+          <div className="flex items-center gap-4" aria-hidden>
+            <span className="h-px flex-1 bg-line" />
+            <span className="font-mono text-xs text-muted">or</span>
+            <span className="h-px flex-1 bg-line" />
+          </div>
         </div>
       )}
       <div className="grid gap-10 md:grid-cols-2">
