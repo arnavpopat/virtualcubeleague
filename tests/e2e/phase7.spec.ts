@@ -48,6 +48,24 @@ test("? opens the key cheat sheet without turning the cube; Esc closes it", asyn
   await expect(page.getByTestId("key-help")).toBeHidden();
 });
 
+test("clicking 'keys' in Solo opens the cheat sheet; Space afterwards starts a solve, not the sheet", async ({ page }) => {
+  await page.goto("/solo");
+  await page.waitForFunction(() => window.__vcl !== undefined);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await page.getByTestId("show-keys").click();
+  await expect(page.getByTestId("key-help")).toContainText("Rotations");
+  // Covers the window, scrolled or not (a held page-enter translate once pinned it to the page).
+  await page.waitForTimeout(400);
+  const sheet = (await page.getByRole("dialog", { name: "Keyboard shortcuts" }).boundingBox())!;
+  expect(sheet.y, "sheet top").toBeGreaterThanOrEqual(0);
+  expect(sheet.y + sheet.height, "sheet bottom").toBeLessThanOrEqual(page.viewportSize()!.height);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("key-help")).toBeHidden();
+  await page.keyboard.press("Space");
+  await expect(page.getByTestId("phase")).toHaveAttribute("data-phase", "inspecting");
+  await expect(page.getByTestId("key-help")).toBeHidden();
+});
+
 test("touch-only devices see 'desktop keyboard required' until they confirm a keyboard", async ({ browser }) => {
   const ctx = await browser.newContext({ ...devices["iPhone 13"] });
   const page = await ctx.newPage();

@@ -179,7 +179,15 @@ export function SoloClient() {
               </span>
             )}
             <p className="text-xs text-muted" data-testid="solo-hints">
-              Esc resets · <kbd>?</kbd> keys · <kbd>`</kbd> perf overlay · <Link className="link" href="/settings">Settings</Link>
+              Esc resets · <kbd>?</kbd>{" "}
+              <button
+                type="button" className="link" data-testid="show-keys"
+                // Blur, or the next Space (start a solve) would click it again.
+                onClick={(e) => { e.currentTarget.blur(); surface.current?.showKeys(); }}
+              >
+                keys
+              </button>{" "}
+              · <kbd>`</kbd> perf overlay · <Link className="link" href="/settings">Settings</Link>
             </p>
           </>
         }

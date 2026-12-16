@@ -17,6 +17,8 @@ export interface SolveSurfaceHandle {
   /** Trainer: show a state and time until `done`; no inspection countdown unless `inspect`. */
   startFrom(state: CubeState, done: (s: CubeState) => boolean, inspect?: boolean): void;
   reset(): void;
+  /** Open the key cheat sheet (what ? does); not mid-solve. */
+  showKeys(): void;
 }
 
 interface Props {
@@ -106,6 +108,9 @@ export function SolveSurface({ ref, settings, freePlay = false, onPhase, onFinis
       sessionRef.current?.startFrom(state, done, inspect);
     },
     reset: () => sessionRef.current?.reset(),
+    showKeys: () => {
+      if (phaseRef.current !== "inspecting" && phaseRef.current !== "solving") setHelp(true);
+    },
   }), []);
 
   return (

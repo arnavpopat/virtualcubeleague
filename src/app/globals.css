@@ -170,8 +170,9 @@
   }
 }
 
-/* Route content fades up on navigation (src/app/template.tsx). Opacity and translate only,
- * ending at none, so fixed overlays inside a page aren't offset once it settles. */
+/* Route content fades up on navigation (src/app/template.tsx). Opacity and translate only. Fill
+ * backwards, not both: a held end state keeps translate at 0px (not none), which makes the wrapper
+ * the containing block of every fixed overlay inside the page (the key sheet, dialogs). */
 @keyframes page-enter {
   from {
     opacity: 0;
@@ -184,7 +185,7 @@
 }
 
 @utility page-enter {
-  animation: page-enter 320ms var(--ease-fluid) both;
+  animation: page-enter 320ms var(--ease-fluid) backwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
