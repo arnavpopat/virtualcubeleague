@@ -113,8 +113,8 @@ dev server on port 3200 with `.next-e2e`.
   which sit behind Vercel login by default.
 - Production uses the production Supabase project. Vercel **Preview** env vars
   should point at the dev project, so preview deploys never touch real data.
-- Vercel env vars: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-  (public by design), `SUPABASE_SERVICE_ROLE_KEY` (Sensitive). `NEXT_PUBLIC_*`
+- Vercel env vars: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
+  `NEXT_PUBLIC_GOOGLE_CLIENT_ID` (public by design), `SUPABASE_SERVICE_ROLE_KEY` (Sensitive). `NEXT_PUBLIC_*`
   values are baked in at build time: changing them needs a redeploy.
 - Supabase Auth redirect allowlist must include the production URL and the
   preview wildcard, or emailed links fall back to the Site URL.
