@@ -181,6 +181,16 @@ create index solves_match    on solves (match_id) where match_id is not null;
 create index solves_round    on solves (room_round_id) where room_round_id is not null;
 create index solves_scramble on solves (user_id, scramble);
 create index solves_flagged  on solves (created_at desc) where cardinality(flags) > 0;
+
+-- An admin's verdict on a flagged solve (docs/SPEC.md § 4), written only by admin_review_solve.
+-- approved: counts as clean (Fastest leaderboard, ghost pool). removed: off the leaderboards
+-- and the player's best single, never a ghost. Match results and rating changes stay.
+create table solve_reviews (
+  solve_id    uuid primary key references solves(id) on delete cascade,
+  verdict     text not null check (verdict in ('approved', 'removed')),
+  reviewed_by uuid references profiles(id) on delete set null,
+  created_at  timestamptz not null default now()
+);
 create unique index participants_daily_user on participants (daily_event_id, user_id, attempt_idx)
   where daily_event_id is not null;
 create index solves_daily on solves (daily_event_id) where daily_event_id is not null;
@@ -408,10 +418,11 @@ alter table trainer_attempts   enable row level security;
 alter table trainer_case_prefs enable row level security;
 alter table billing            enable row level security;
 alter table solve_analysis     enable row level security;
+alter table solve_reviews      enable row level security;
 
 revoke all on profiles, scrambles, matches, rooms, room_players, room_rounds,
               participants, solves, rating_history, daily_events, daily_removals, challenges,
-              trainer_attempts, trainer_case_prefs, billing, solve_analysis
+              trainer_attempts, trainer_case_prefs, billing, solve_analysis, solve_reviews
               from anon, authenticated;
 revoke all on sequence scrambles_id_seq, rating_history_id_seq, trainer_attempts_id_seq from anon, authenticated;
 
@@ -651,7 +662,8 @@ create view trainer_case_stats with (security_invoker = true) as
   from trainer_attempts
   group by user_id, case_set, case_id;
 
--- Fastest = best single from ranked solves that verified and carry no anti-cheat flags.
+-- Fastest = best single from ranked solves that verified and carry no anti-cheat flags,
+-- unless an admin approved them; an admin-removed solve never counts.
 -- Deliberately NOT security_invoker: it must read solves.flags (hidden from clients) to
 -- exclude flagged solves. It exposes only username, best time and solve count.
 create view leaderboard_fastest as
@@ -660,7 +672,9 @@ create view leaderboard_fastest as
   from profiles p
   join (select user_id, min(time_ms) as best_ms, count(*) as solves
           from solves
-         where mode = 'ranked' and not dnf and time_ms is not null and cardinality(flags) = 0
+         where mode = 'ranked' and not dnf and time_ms is not null
+           and coalesce((select r.verdict = 'approved' from solve_reviews r where r.solve_id = solves.id),
+                        cardinality(flags) = 0)
          group by user_id) b on b.user_id = p.id
   where p.username is not null
   order by b.best_ms, p.username
@@ -915,6 +929,32 @@ begin
   return sv;
 end $$;
 
+-- Admin verdict on a solve: 'approved', 'removed', or null to clear it. Recomputes the
+-- player's best single the way solve_submit builds it (non-challenge match/room/daily solves),
+-- skipping removed ones. Called ONLY by the admin route, after its is_admin check.
+create or replace function admin_review_solve(p_solve uuid, p_verdict text, p_admin uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare u uuid;
+begin
+  if p_verdict is not null and p_verdict not in ('approved', 'removed') then
+    raise exception 'verdict must be approved, removed or null';
+  end if;
+  select user_id into u from solves where id = p_solve;
+  if u is null then raise exception 'no such solve'; end if;
+  if p_verdict is null then
+    delete from solve_reviews where solve_id = p_solve;
+  else
+    insert into solve_reviews (solve_id, verdict, reviewed_by) values (p_solve, p_verdict, p_admin)
+    on conflict (solve_id) do update set verdict = excluded.verdict, reviewed_by = excluded.reviewed_by, created_at = now();
+  end if;
+  update profiles set best_single_ms = (
+    select min(s.time_ms) from solves s
+     where s.user_id = u and s.participant_id is not null and s.challenge_id is null
+       and not s.dnf and s.time_ms is not null
+       and not exists (select 1 from solve_reviews r where r.solve_id = s.id and r.verdict = 'removed'))
+   where id = u;
+end $$;
+
 -- ===========================================================================
 -- Client RPCs: async ranked
 -- ===========================================================================
@@ -979,7 +1019,9 @@ begin
     join rating_history rh on rh.match_id = m.id and rh.user_id = s.user_id
    where s.user_id <> me and s.user_id <> '00000000-0000-0000-0000-000000000000'  -- deleted player
      and (last_opp is null or s.user_id <> last_opp)
-     and not s.dnf and cardinality(s.flags) = 0
+     and not s.dnf
+     and coalesce((select r.verdict = 'approved' from solve_reviews r where r.solve_id = s.id),
+                  cardinality(s.flags) = 0)                         -- clean, or approved by an admin
      and m.resolved_at > now() - interval '90 days'
      and abs(rh.rating_before - my_rating) <= 200
      and not exists (select 1 from solves x where x.user_id = me and x.scramble = m.scramble)
@@ -1571,7 +1613,8 @@ grant execute on function solve_submit(uuid, boolean, int, int, int, int, jsonb,
   solo_submit(uuid, text, int, int, int, int, jsonb, text[]),
   room_start_round(text), room_rematch(text, uuid), housekeeping(), delete_account(uuid),
   resolve_vs_ghost(uuid), ensure_daily_events(), take_scrambles(puzzle_t, int),
-  billing_sync(uuid, text, text, text, timestamptz), analysis_backlog(int)
+  billing_sync(uuid, text, text, text, timestamptz), analysis_backlog(int),
+  admin_review_solve(uuid, text, uuid)
   to service_role;
 
 -- ===========================================================================

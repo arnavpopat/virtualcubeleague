@@ -76,7 +76,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
         <section className="flex flex-col gap-3" data-testid="landing-fastest">
           <div className="flex items-baseline justify-between">
             <h2 className="text-lg">Fastest ranked singles</h2>
-            <Link href="/leaderboard" className="text-sm link">Full leaderboard</Link>
+            <Link href="/leaderboard?tab=fastest" className="text-sm link">Full leaderboard</Link>
           </div>
           <ol className="flex flex-col text-sm tabular-nums">
             {fastest.map((r, i) => (

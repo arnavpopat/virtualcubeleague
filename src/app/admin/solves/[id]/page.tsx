@@ -6,6 +6,7 @@ import { requireAdmin } from "@/lib/admin";
 import { FLAG_INFO } from "@/lib/flags";
 import { formatTime } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { ReviewButtons, type Verdict } from "../../ReviewButtons";
 import { AdminReplay } from "./AdminReplay";
 
 export const metadata: Metadata = { title: "Solve review · VirtualCubeLeague", robots: { index: false } };
@@ -16,7 +17,7 @@ export default async function AdminSolvePage({ params }: { params: Promise<{ id:
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const { data: s } = await createAdminClient()
     .from("solves")
-    .select("id, mode, dnf, time_ms, qtm, htm, tps, inspection_ms, flags, scramble, moves, match_id, room_round_id, created_at, profiles(username)")
+    .select("id, mode, dnf, time_ms, qtm, htm, tps, inspection_ms, flags, scramble, moves, match_id, room_round_id, created_at, profiles(username), solve_reviews(verdict)")
     .eq("id", id)
     .maybeSingle();
   if (!s) notFound();
@@ -31,6 +32,7 @@ export default async function AdminSolvePage({ params }: { params: Promise<{ id:
           <span className="font-mono">{s.profiles?.username ?? "–"}</span> · {s.dnf || s.time_ms === null ? "DNF" : formatTime(s.time_ms)}
         </h1>
         <p className="text-sm text-muted">{s.mode} · {new Date(s.created_at).toLocaleString()}</p>
+        <div className="mt-2"><ReviewButtons solveId={s.id} verdict={(s.solve_reviews?.verdict ?? null) as Verdict} /></div>
       </header>
 
       <ul className="flex flex-col gap-1 text-sm" data-testid="flag-list">

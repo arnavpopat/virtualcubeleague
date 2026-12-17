@@ -114,6 +114,27 @@ test("admin: hidden from others; an admin reviews a flagged solve with its repla
   await ap.waitForURL(`**/admin/solves/${s!.id}`);
   await expect(ap.getByTestId("flag-list")).toContainText("solver-length solution");
   await expect(ap.getByTestId("replay")).toHaveAttribute("data-state", "ended");
+
+  // Approve on the solve page: it leaves "To review" and shows under "Reviewed".
+  await ap.getByTestId("review-approve").click();
+  await expect(ap.getByTestId("review")).toHaveAttribute("data-verdict", "approved");
+  const { data: r } = await admin.from("solve_reviews").select("verdict, reviewed_by").eq("solve_id", s!.id).single();
+  expect(r).toEqual({ verdict: "approved", reviewed_by: boss.id });
+  await ap.goto("/admin");
+  await expect(ap.getByTestId("admin-solves").locator("tr", { hasText: cheater.username })).toHaveCount(0);
+  await ap.getByRole("link", { name: "Reviewed" }).click();
+  const reviewed = ap.getByTestId("admin-solves").locator("tr", { hasText: cheater.username });
+  await expect(reviewed.getByTestId("review")).toHaveAttribute("data-verdict", "approved");
+
+  // Undo, then Remove from the list.
+  await reviewed.getByTestId("review-undo").click();
+  await expect(reviewed).toHaveCount(0); // the refreshed "Reviewed" list no longer has it
+  await ap.goto("/admin");
+  const open = ap.getByTestId("admin-solves").locator("tr", { hasText: cheater.username });
+  await open.getByTestId("review-remove").click();
+  await expect(open).toHaveCount(0);
+  const { data: r2 } = await admin.from("solve_reviews").select("verdict").eq("solve_id", s!.id).single();
+  expect(r2?.verdict).toBe("removed");
 });
 
 test("share a result: public page shows only the sharer; preview image renders", async ({ page, request }) => {
@@ -171,7 +192,7 @@ test("ranked page: rating card with tier, progress, place and stats; rating hist
   await expect(page.getByTestId("stat-best-streak")).toHaveText("2");
   // Provisional players still get a place: where they'd rank among established players.
   await expect(page.getByTestId("rank-place")).toHaveText(/^#[\d,]+$/);
-  await expect(page.getByTestId("rank-place")).toHaveAttribute("href", "/leaderboard?tab=rating");
+  await expect(page.getByTestId("rank-place")).toHaveAttribute("href", "/leaderboard");
   await expect(page.getByTestId("play-ranked")).toBeVisible();
 
   // Rating history: change this week / month, peak, and the 7 / 30 / all-time ranges.

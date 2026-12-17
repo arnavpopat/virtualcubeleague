@@ -417,7 +417,44 @@ select (best_ms = 9500 and solves = 1) as ok from leaderboard_fastest where user
 do $$ begin perform flags from solves; raise exception 'FAIL: flags readable via anon';
 exception when insufficient_privilege then raise notice 'PASS: flags still hidden from anon'; end $$;
 reset role;
+
+-- ---- admin review: approve counts a flagged solve, remove drops a solve and its best single ----
+\set FR '''f5000000-0000-0000-0000-0000000000f1'''
+\set FM '''f5000000-0000-0000-0000-0000000000f2'''
+insert into matches (id, scramble, player_a, player_b, rating_a, rating_b, status, winner, resolved_at)
+  values (:FM, 'B', :F, :A, 1500, 1500, 'resolved', :F, now());
+insert into participants (id, match_id, user_id) values (:FR, :FM, :F);
+insert into solves (participant_id, match_id, user_id, scramble, dnf, time_ms, mode, flags)
+  values (:FR, :FM, :F, 'B', false, 2000, 'ranked', '{LOW_MOVE_COUNT}');
+update profiles set best_single_ms = 2000 where id = :F;
+select id as fr_solve from solves where participant_id = :FR \gset
+select id as r_solve from solves where user_id = :F and scramble = 'R' \gset
+set role service_role;
+select admin_review_solve(:'r_solve', 'approved', :A);
+reset role;
+select (best_ms = 4000 and solves = 2) as ok from leaderboard_fastest where user_id = :F \gset
+\if :ok \echo PASS: review: an approved flagged solve counts on Fastest \else \echo FAIL: review approve \endif
+set role service_role;
+select admin_review_solve(:'fr_solve', 'removed', :A);
+reset role;
+select (best_single_ms is null) as ok from profiles where id = :F \gset
+\if :ok \echo PASS: review: a removed solve leaves the best single \else \echo FAIL: review remove best single \endif
+set role service_role;
+select admin_review_solve(:'fr_solve', null, :A), admin_review_solve(:'r_solve', null, :A);
+reset role;
+select (p.best_single_ms = 2000 and f.best_ms = 9500 and f.solves = 1
+        and not exists (select 1 from solve_reviews where solve_id in (:'r_solve', :'fr_solve'))) as ok
+  from profiles p, leaderboard_fastest f where p.id = :F and f.user_id = :F \gset
+\if :ok \echo PASS: review: clearing a verdict restores the solve \else \echo FAIL: review clear \endif
+set role authenticated; select set_config('request.jwt.claim.sub', :A, false) \gset
+do $$ begin perform admin_review_solve(gen_random_uuid(), 'approved', auth.uid()); raise exception 'FAIL: users can review solves';
+exception when insufficient_privilege then raise notice 'PASS: review: admin_review_solve is server only'; end $$;
+do $$ begin perform * from solve_reviews; raise exception 'FAIL: solve_reviews readable';
+exception when insufficient_privilege then raise notice 'PASS: review: verdicts hidden from users'; end $$;
+reset role;
 delete from solves where user_id = :F;
+delete from participants where id = :FR;
+delete from matches where id = :FM;
 
 -- ---- registration: username from sign-up metadata ----
 \set R1 '''a1000000-0000-0000-0000-0000000000a1'''

@@ -309,8 +309,11 @@ The async format makes cheating easy if unchecked. Minimum at launch:
      duration` must be ≤ 15s + 5s slack, enforced in `solve_submit`.
    - Submission wall-clock duration mismatch: `submitted_at − started_at`
      must be ≥ log duration.
-4. Flagged solves still count but are visible in an admin view. Ban tooling
-   later.
+4. Flagged solves still count but are visible in an admin view, where an
+   admin can **approve** one (it then counts as clean: Fastest leaderboard,
+   ghost pool) or **remove** it (off the leaderboards and the player's best
+   single, never a ghost), and undo either. Match results and rating changes
+   stay as they were. Ban tooling later.
 5. Scrambles are random-state (not random-move), generated server-side.
 
 ## 5. Accounts & profiles
@@ -364,7 +367,7 @@ The async format makes cheating easy if unchecked. Minimum at launch:
 | `/share/[match]/[username]`, `/share/daily/[kind]/[number]/[user]` | Public result pages with preview images |
 | `/r/[code]` | Live room: lobby → race → results |
 | `/u/[username]` | Profile |
-| `/leaderboard` | Leaderboard: Fastest by default, `?tab=rating`, `?tab=weekly`; places 1–3 get gold, silver and bronze crowns |
+| `/leaderboard` | Leaderboard: Rating by default, `?tab=weekly`, `?tab=fastest`; places 1–3 get gold, silver and bronze crowns |
 | `/settings` | Keymap, cube colors, animation speed |
 | `/premium` | Premium plans, subscribe / manage |
 | `/admin` | Flagged solves (role-gated) |

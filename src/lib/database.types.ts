@@ -944,6 +944,35 @@ export type Database = {
           },
         ]
       }
+      solve_reviews: {
+        Row: {
+          created_at: string
+          reviewed_by: string | null
+          solve_id: string
+          verdict: string
+        }
+        Insert: {
+          created_at?: string
+          reviewed_by?: string | null
+          solve_id: string
+          verdict: string
+        }
+        Update: {
+          created_at?: string
+          reviewed_by?: string | null
+          solve_id?: string
+          verdict?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "solve_reviews_solve_id_fkey"
+            columns: ["solve_id"]
+            isOneToOne: true
+            referencedRelation: "solves"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       solves: {
         Row: {
           attempt_idx: number | null
@@ -1408,6 +1437,10 @@ export type Database = {
       }
     }
     Functions: {
+      admin_review_solve: {
+        Args: { p_admin: string; p_solve: string; p_verdict: string | null }
+        Returns: undefined
+      }
       analysis_backlog: {
         Args: { p_limit: number }
         Returns: {

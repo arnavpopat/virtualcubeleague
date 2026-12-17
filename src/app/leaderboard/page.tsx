@@ -12,8 +12,8 @@ type Tab = "all" | "weekly" | "fastest";
 
 export default async function LeaderboardPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const requested = (await searchParams).tab;
-  // Fastest is the default; "rating" (or the old "all") picks the rating board.
-  const tab: Tab = requested === "rating" || requested === "all" ? "all" : requested === "weekly" ? "weekly" : "fastest";
+  // Rating is the default; ?tab=rating (and the old ?tab=all) also land there.
+  const tab: Tab = requested === "fastest" || requested === "weekly" ? requested : "all";
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
@@ -21,9 +21,9 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
     <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-10">
       <h1 className="text-2xl">Leaderboard</h1>
       <nav className="flex gap-2 text-sm" aria-label="Leaderboard period">
-        <TabLink href="/leaderboard" active={tab === "fastest"}>Fastest</TabLink>
-        <TabLink href="/leaderboard?tab=rating" active={tab === "all"}>Rating</TabLink>
+        <TabLink href="/leaderboard" active={tab === "all"}>Rating</TabLink>
         <TabLink href="/leaderboard?tab=weekly" active={tab === "weekly"}>This week</TabLink>
+        <TabLink href="/leaderboard?tab=fastest" active={tab === "fastest"}>Fastest</TabLink>
       </nav>
       <p className="text-sm text-muted">
         {tab === "all" && "Top 100 by rating, from everyone who has played ranked. A big ± means a rating is still settling."}

@@ -255,6 +255,12 @@ by the route above with the service role.
 Admins only. Takes a result off a daily leaderboard (and out of streaks), or restores it.
 The solves stay.
 
+### `POST /api/admin/solves/review`  `{ solve_id, verdict: "approved" | "removed" | null }`
+Admins only. Calls `admin_review_solve` (service role). `approved`: the flagged solve counts as
+clean (Fastest leaderboard, ghost pool). `removed`: off the leaderboards and the player's best
+single, never a ghost. `null` clears the verdict. Match results and rating changes stay.
+Verdicts live in `solve_reviews` (no client access).
+
 ### `/admin` data
 Flagged solves are read with the service-role client in a server component;
 `solves.flags` is not readable with a user session.
