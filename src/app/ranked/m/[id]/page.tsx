@@ -34,7 +34,7 @@ export default async function MatchPage({ params }: { params: Promise<{ id: stri
   if (match.ghost && match.ghost_solve_id) {
     const { data: g } = await supabase
       .from("solves").select("id, user_id, dnf, time_ms, qtm, tps, scramble, moves").eq("id", match.ghost_solve_id).maybeSingle();
-    if (g) ghost = { username: match.ghost.username, rating: match.ghost_rating ?? 1500, solve: toView(g) };
+    if (g) ghost = { username: match.ghost.username, profile: match.ghost.profile, rating: match.ghost_rating ?? 1500, solve: toView(g) };
   }
 
   const { data: me } = await supabase.from("profiles").select("username").eq("id", user.id).maybeSingle();

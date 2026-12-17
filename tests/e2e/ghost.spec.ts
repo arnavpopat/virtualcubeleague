@@ -95,6 +95,7 @@ test("ghost match: instant unrated result and replay, then rated vs the ghost af
   await expect(card).toHaveAttribute("data-result", "win");
   await expect(card).toContainText(/Against gh(gina|gabe)_\w+'s ghost \(7000\): you won by/);
   await expect(page.getByTestId("ghost-note")).toContainText("No one has claimed your match yet");
+  await expect(page.getByTestId("ghost-link")).toHaveAttribute("href", /^\/u\/gh(gina|gabe)_\w+$/);
   await expect(page.getByTestId("replay")).toBeVisible();
   const { data: open } = await admin.from("matches").select("status").eq("id", matchId).single();
   expect(open!.status).toBe("open");
@@ -112,6 +113,7 @@ test("ghost match: instant unrated result and replay, then rated vs the ghost af
   await expect(page.getByTestId("vs-ghost")).toContainText("rated against");
   await expect(page.getByTestId("rating-change")).toBeVisible();
   await expect(page.getByTestId("their-time")).toHaveText(/^9\.(00|50)$/);
+  await expect(page.getByTestId("opponent-link")).toHaveAttribute("href", /^\/u\/gh(gina|gabe)_\w+$/);
   const { data: me } = await admin.from("profiles").select("rating").eq("id", hana.id).single();
   expect(me!.rating).toBeGreaterThan(GHOST_RATING);
   const { data: g } = await admin.from("profiles").select("rating").in("id", [gina.id, gabe.id]);

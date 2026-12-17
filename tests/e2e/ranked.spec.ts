@@ -88,6 +88,12 @@ test("two players: same scramble, faster solve wins, ratings move by Glicko-2", 
   await expect(b.page.getByTestId("outcome")).toHaveText("You lost");
   await expect(b.page.getByTestId("rating-change")).toContainText(`${TEST_RATING} →`);
   await expect(a.page.getByTestId("outcome")).toHaveText("You won", { timeout: 15_000 }); // A's page polls
+  // Each side's opponent name links to their profile.
+  await expect(b.page.getByTestId("opponent-link")).toHaveAttribute("href", /^\/u\/e2e\w+$/);
+  await b.page.getByTestId("opponent-link").click();
+  await b.page.waitForURL(/\/u\/e2e\w+$/);
+  await b.page.goBack();
+  await expect(b.page.getByTestId("outcome")).toHaveText("You lost");
 
   // Replay: opens on the final position with both official times, then plays through.
   const replay = b.page.getByTestId("replay");

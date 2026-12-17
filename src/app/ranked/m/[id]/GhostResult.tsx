@@ -1,5 +1,6 @@
 // The instant, unrated result against a ghost, shown once you've submitted
 // (new_docs/SPEC_2.md § 12). The rated result comes later.
+import { PlayerLink } from "@/components/PlayerLink";
 import { formatTime } from "@/lib/format";
 import { versusGhost } from "@/lib/ranked/ghost";
 import type { GhostView, SolveView } from "./MatchClient";
@@ -13,7 +14,6 @@ interface Props {
 
 export function GhostResult({ mine, ghost, claimedBy }: Props) {
   const { result, marginMs } = versusGhost(mine, ghost.solve.time_ms ?? 0);
-  const who = `${ghost.username}'s ghost (${Math.round(ghost.rating)})`;
   const verdict = mine.dnf
     ? "you DNF'd."
     : result === "draw"
@@ -22,11 +22,12 @@ export function GhostResult({ mine, ghost, claimedBy }: Props) {
   return (
     <section className="flex flex-col items-center gap-3 text-center" data-testid="ghost-result" data-result={result}>
       <p className="text-xl">
-        Against {who}: <strong className={result === "win" ? "text-success" : result === "loss" ? "text-danger" : ""}>{verdict}</strong>
+        Against <PlayerLink username={ghost.profile} testId="ghost-link">{ghost.username}</PlayerLink>&apos;s ghost ({Math.round(ghost.rating)}):{" "}
+        <strong className={result === "win" ? "text-success" : result === "loss" ? "text-danger" : ""}>{verdict}</strong>
       </p>
       <div className="grid grid-cols-2 gap-x-10 gap-y-1 font-mono">
         <span className="text-sm text-muted">you</span>
-        <span className="text-sm text-muted">{ghost.username}&apos;s ghost</span>
+        <span className="text-sm text-muted"><PlayerLink username={ghost.profile}>{ghost.username}</PlayerLink>&apos;s ghost</span>
         <span className="text-2xl" data-testid="my-time">{mine.dnf || mine.time_ms === null ? "DNF" : formatTime(mine.time_ms)}</span>
         <span className="text-2xl" data-testid="ghost-time">{formatTime(ghost.solve.time_ms ?? 0)}</span>
       </div>

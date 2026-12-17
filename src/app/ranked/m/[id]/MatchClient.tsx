@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { PlayerLink } from "@/components/PlayerLink";
 import { SupporterBadge } from "@/components/SupporterBadge";
 import { CubeStage } from "@/components/CubeStage";
 import { SolveSurface, type SolveSurfaceHandle } from "@/components/SolveSurface";
@@ -37,6 +38,8 @@ export interface SolveView {
 /** The solve this match compares me against when no real opponent was around. */
 export interface GhostView {
   username: string;
+  /** The ghost player's username for a profile link; null for a deleted player. */
+  profile: string | null;
   rating: number;
   solve: SolveView;
 }
@@ -236,7 +239,10 @@ export function MatchClient({ myUsername, userId, match, mine, theirs, ghost }: 
           )}
           <div className="grid grid-cols-2 gap-x-10 gap-y-1 font-mono">
             <span className="text-sm text-muted">you</span>
-            <span className="text-sm text-muted">{opponentName ?? "opponent"}{!vsGhost && match.opponent?.supporter && <> <SupporterBadge compact /></>}</span>
+            <span className="text-sm text-muted">
+              <PlayerLink username={vsGhost ? ghost!.profile : match.opponent?.username} testId="opponent-link">{opponentName ?? "opponent"}</PlayerLink>
+              {!vsGhost && match.opponent?.supporter && <> <SupporterBadge compact /></>}
+            </span>
             <span className="text-2xl" data-testid="my-time">{showTime(mine)}</span>
             <span className="text-2xl" data-testid="their-time">{showTime(opponentSolve)}</span>
           </div>

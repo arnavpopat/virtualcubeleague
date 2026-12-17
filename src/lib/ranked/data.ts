@@ -28,7 +28,7 @@ export interface MatchRow {
   ghost_rating: number | null;
   resolved_vs_ghost: boolean;
   /** Whose ghost this match compares me against: readable once I've finished my solve (RLS). */
-  ghost: { user_id: string; username: string } | null;
+  ghost: { user_id: string; username: string; profile: string | null } | null;
 }
 
 type Base = Omit<MatchRow, "opponent" | "delta" | "outcome" | "ghost">;
@@ -76,7 +76,7 @@ async function attach(supabase: Server, userId: string, rows: Base[]): Promise<M
       opponent: oppId ? { id: oppId, username: nameOf(oppId), supporter: isSupporter(profiles?.find((p) => p.id === oppId)?.premium_until) } : null,
       delta: h ? { before: h.rating_before, after: h.rating_after } : null,
       outcome: (h?.outcome as MatchRow["outcome"]) ?? null,
-      ghost: g ? { user_id: g.user_id, username: nameOf(g.user_id) ?? "a player" } : null,
+      ghost: g ? { user_id: g.user_id, username: nameOf(g.user_id) ?? "a player", profile: nameOf(g.user_id) } : null,
     };
   });
 }
