@@ -362,7 +362,7 @@ The async format makes cheating easy if unchecked. Minimum at launch:
 | `/share/[match]/[username]`, `/share/daily/[kind]/[number]/[user]` | Public result pages with preview images |
 | `/r/[code]` | Live room: lobby → race → results |
 | `/u/[username]` | Profile |
-| `/leaderboard` | Leaderboard |
+| `/leaderboard` | Leaderboard: Fastest by default, `?tab=rating`, `?tab=weekly`; places 1–3 get gold, silver and bronze crowns |
 | `/settings` | Keymap, cube colors, animation speed |
 | `/premium` | Premium plans, subscribe / manage |
 | `/admin` | Flagged solves (role-gated) |

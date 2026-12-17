@@ -44,7 +44,7 @@ test.afterAll(async () => {
 });
 
 test("all-time and weekly leaderboards list a settled player", async ({ page }) => {
-  await page.goto("/leaderboard");
+  await page.goto("/leaderboard?tab=rating");
   const all = page.getByTestId("leaderboard-all");
   await expect(all.locator("tbody tr").first()).toContainText(username);
   await expect(all.locator("tbody tr").first()).toContainText("9.88");
@@ -57,7 +57,9 @@ test("all-time and weekly leaderboards list a settled player", async ({ page }) 
 });
 
 test("fastest leaderboard ranks clean ranked singles and ignores flagged ones", async ({ page }) => {
-  await page.goto("/leaderboard?tab=fastest");
+  await page.goto("/leaderboard"); // Fastest is the default tab
+  await expect(page.getByRole("link", { name: "Fastest" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByTestId("crown-1")).toBeVisible();
   const row = page.getByTestId("leaderboard-fastest").locator("tbody tr", { hasText: username });
   await expect(row).toContainText("1.78");
   await expect(row).not.toContainText("1.56");

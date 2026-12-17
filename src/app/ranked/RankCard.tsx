@@ -36,7 +36,7 @@ export function RankCard({ s }: { s: RankStats }) {
           </div>
         </div>
         <Link
-          href="/leaderboard"
+          href="/leaderboard?tab=rating"
           className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-line-strong bg-surface-2 px-3 py-1.5 text-base font-semibold tabular-nums transition-[background-color,transform] duration-150 hover:bg-line active:scale-[0.97]"
           aria-label={s.rank ? `Leaderboard place ${s.rank}` : "Leaderboard"}
           data-testid="rank-place"

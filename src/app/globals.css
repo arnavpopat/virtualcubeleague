@@ -26,6 +26,10 @@
   --friend-fg: #ffffff;
   --danger: #dc2626;
   --success: #15803d;
+  /* Leaderboard podium crowns. */
+  --gold: #d49a06;
+  --silver: #8e96a3;
+  --bronze: #b4642c;
   /* Charts (validated with the dataviz palette validator against these surfaces). */
   --series-1: #2a78d6;
   --series-2: #eb6834;
@@ -59,6 +63,9 @@
   --friend-fg: #09090b;
   --danger: #f26d6d;
   --success: #4ccf8a;
+  --gold: #f5c242;
+  --silver: #c3c9d2;
+  --bronze: #d9894f;
   --series-1: #3987e5;
   --series-2: #d95926;
   --series-3: #199e70;
@@ -87,6 +94,9 @@
   --color-friend-fg: var(--friend-fg);
   --color-danger: var(--danger);
   --color-success: var(--success);
+  --color-gold: var(--gold);
+  --color-silver: var(--silver);
+  --color-bronze: var(--bronze);
   --color-background: var(--bg);
   --color-foreground: var(--fg);
   --font-sans: var(--font-geist-sans);

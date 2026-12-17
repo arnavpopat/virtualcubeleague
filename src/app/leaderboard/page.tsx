@@ -4,6 +4,7 @@ import { SupporterBadge } from "@/components/SupporterBadge";
 import { formatTime } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { pill } from "@/components/ui";
+import { RankCell } from "./RankCell";
 
 export const metadata: Metadata = { title: "Leaderboard · VirtualCubeLeague" };
 
@@ -11,7 +12,8 @@ type Tab = "all" | "weekly" | "fastest";
 
 export default async function LeaderboardPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const requested = (await searchParams).tab;
-  const tab: Tab = requested === "weekly" || requested === "fastest" ? requested : "all";
+  // Fastest is the default; "rating" (or the old "all") picks the rating board.
+  const tab: Tab = requested === "rating" || requested === "all" ? "all" : requested === "weekly" ? "weekly" : "fastest";
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
@@ -19,9 +21,9 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
     <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-10">
       <h1 className="text-2xl">Leaderboard</h1>
       <nav className="flex gap-2 text-sm" aria-label="Leaderboard period">
-        <TabLink href="/leaderboard" active={tab === "all"}>Rating</TabLink>
+        <TabLink href="/leaderboard" active={tab === "fastest"}>Fastest</TabLink>
+        <TabLink href="/leaderboard?tab=rating" active={tab === "all"}>Rating</TabLink>
         <TabLink href="/leaderboard?tab=weekly" active={tab === "weekly"}>This week</TabLink>
-        <TabLink href="/leaderboard?tab=fastest" active={tab === "fastest"}>Fastest</TabLink>
       </nav>
       <p className="text-sm text-muted">
         {tab === "all" && "Top 100 by rating. Provisional players (± 110 or more) aren't listed yet."}
@@ -66,7 +68,7 @@ async function AllTime({ me }: { me?: string }) {
       <tbody>
         {rows.map((r, i) => (
           <tr key={r.user_id} className={`border-t border-line ${r.user_id === me ? "font-semibold" : ""}`}>
-            <td className="py-2 pr-2 text-muted">{i + 1}</td>
+            <RankCell place={i + 1} />
             <td><Link className="font-mono hover:underline" href={`/u/${r.username}`}>{r.username}</Link>{r.supporter && <> <SupporterBadge compact /></>}</td>
             <td className="text-right font-mono">{Math.round(r.rating ?? 0)} <span className="text-muted">±{Math.round(r.rd ?? 0)}</span></td>
             <td className="hidden text-right font-mono sm:table-cell">{r.wins}–{r.losses}–{r.draws}</td>
@@ -98,7 +100,7 @@ async function Weekly({ me }: { me?: string }) {
           const gain = Math.round(r.gain ?? 0);
           return (
             <tr key={r.user_id} className={`border-t border-line ${r.user_id === me ? "font-semibold" : ""}`}>
-              <td className="py-2 pr-2 text-muted">{i + 1}</td>
+              <RankCell place={i + 1} />
               <td><Link className="font-mono hover:underline" href={`/u/${r.username}`}>{r.username}</Link>{r.supporter && <> <SupporterBadge compact /></>}</td>
               <td className="text-right font-mono">{gain > 0 ? `+${gain}` : gain < 0 ? `−${-gain}` : "±0"}</td>
               <td className="text-right font-mono">{r.games}</td>
@@ -128,7 +130,7 @@ async function Fastest({ me }: { me?: string }) {
       <tbody>
         {rows.map((r, i) => (
           <tr key={r.user_id} className={`border-t border-line ${r.user_id === me ? "font-semibold" : ""}`}>
-            <td className="py-2 pr-2 text-muted">{i + 1}</td>
+            <RankCell place={i + 1} />
             <td><Link className="font-mono hover:underline" href={`/u/${r.username}`}>{r.username}</Link>{r.supporter && <> <SupporterBadge compact /></>}</td>
             <td className="text-right font-mono">{r.best_ms != null ? formatTime(r.best_ms) : "–"}</td>
             <td className="text-right font-mono">{r.solves}</td>

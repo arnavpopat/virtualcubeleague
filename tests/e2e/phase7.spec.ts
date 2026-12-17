@@ -171,7 +171,7 @@ test("ranked page: rating card with tier, progress, place and stats; rating hist
   await expect(page.getByTestId("stat-best-streak")).toHaveText("2");
   // Provisional players still get a place: where they'd rank among established players.
   await expect(page.getByTestId("rank-place")).toHaveText(/^#[\d,]+$/);
-  await expect(page.getByTestId("rank-place")).toHaveAttribute("href", "/leaderboard");
+  await expect(page.getByTestId("rank-place")).toHaveAttribute("href", "/leaderboard?tab=rating");
   await expect(page.getByTestId("play-ranked")).toBeVisible();
 
   // Rating history: change this week / month, peak, and the 7 / 30 / all-time ranges.
