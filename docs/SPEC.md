@@ -333,9 +333,11 @@ The async format makes cheating easy if unchecked. Minimum at launch:
 - Username: 3–20 chars, unique, case-insensitive.
 - Profile page: rating, RD (shown as "±"), record (W/L/D), best single, avg
   TPS, last 20 matches, rating graph.
-- Leaderboards, non-provisional players only:
-  - "Non-provisional" uses RD *grown for inactivity* (`effective_rd`), so a
-    player who stops playing drops off after a few months.
+- Leaderboards: Rating and Weekly list rated players whose RD *grown for
+  inactivity* (`effective_rd`) is below `leaderboard_rd_cutoff()`. **For now
+  the cutoff is 351, so everyone who has played ranked is listed**, provisional
+  included. Once there are many matches it goes back to 110 (non-provisional
+  only), and a player who stops playing then drops off after a few days.
   - **All-time:** top 100 by rating (`leaderboard_all_time` view).
   - **Weekly:** top 100 by rating *gained* in the last 7 days, minimum 5
     ranked matches (`leaderboard_weekly` view).

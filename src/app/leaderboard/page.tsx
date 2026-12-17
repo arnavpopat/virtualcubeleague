@@ -26,7 +26,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
         <TabLink href="/leaderboard?tab=weekly" active={tab === "weekly"}>This week</TabLink>
       </nav>
       <p className="text-sm text-muted">
-        {tab === "all" && "Top 100 by rating. Provisional players (± 110 or more) aren't listed yet."}
+        {tab === "all" && "Top 100 by rating, from everyone who has played ranked. A big ± means a rating is still settling."}
         {tab === "weekly" && "Top 100 by rating gained in the last 7 days, with at least 5 ranked matches."}
         {tab === "fastest" && "Top 100 single solves from ranked matches. Solo practice and flagged solves don't count."}
       </p>

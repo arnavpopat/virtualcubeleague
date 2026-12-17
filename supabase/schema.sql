@@ -513,14 +513,22 @@ language sql stable as $$
     else least(350, sqrt(rd*rd + 34.6*34.6 * extract(epoch from (now() - updated_at)) / 86400.0)) end;
 $$;
 
--- Rating-leaderboard place for anyone, not just the listed top 100: 1 + established
--- players (the ones the Rating leaderboard lists) rated above them. For a provisional
--- player it's where they'd place. Null for an unknown id. Reads only public columns.
+-- Who the Rating and This week boards list (and player_rank counts): players with at least
+-- one rated match whose effective RD is below this. effective_rd never exceeds 350, so 351
+-- lists everyone who has played ranked; 110 lists established players only (docs/RATING.md).
+-- To change it, edit this and add a migration that replaces just this function.
+create or replace function leaderboard_rd_cutoff() returns double precision
+language sql immutable as $$ select 351::double precision $$;
+
+-- Rating-leaderboard place for anyone, not just the listed top 100: 1 + the players the
+-- Rating leaderboard lists who are rated above them. For anyone it doesn't list, it's
+-- where they'd place. Null for an unknown id. Reads only public columns.
 create or replace function player_rank(p_user uuid) returns int
 language sql stable set search_path = public as $$
   select 1 + (select count(*)::int from profiles o
                where o.id <> me.id and o.username is not null
-                 and effective_rd(o.rd, o.rating_updated_at) < 110 and o.rating > me.rating)
+                 and o.rating_updated_at is not null
+                 and effective_rd(o.rd, o.rating_updated_at) < leaderboard_rd_cutoff() and o.rating > me.rating)
     from profiles me where me.id = p_user;
 $$;
 
@@ -613,7 +621,8 @@ create view leaderboard_all_time with (security_invoker = true) as
   select id as user_id, username, rating, rd, wins, losses, draws, best_single_ms,
          coalesce(premium_until > now(), false) as supporter
   from profiles
-  where username is not null and effective_rd(rd, rating_updated_at) < 110   -- inactive players drop off
+  where username is not null and rating_updated_at is not null
+    and effective_rd(rd, rating_updated_at) < leaderboard_rd_cutoff()   -- inactive players drop off
   order by rating desc
   limit 100;
 
@@ -626,7 +635,8 @@ create view leaderboard_weekly with (security_invoker = true) as
           from rating_history
          where created_at > now() - interval '7 days'
          group by user_id) w on w.user_id = p.id
-  where p.username is not null and effective_rd(p.rd, p.rating_updated_at) < 110 and w.games >= 5
+  where p.username is not null and p.rating_updated_at is not null
+    and effective_rd(p.rd, p.rating_updated_at) < leaderboard_rd_cutoff() and w.games >= 5
   order by w.gain desc
   limit 100;
 
@@ -1537,6 +1547,7 @@ grant execute on function username_available(text) to anon, authenticated;
 grant execute on function has_password() to authenticated;
 -- Used by the leaderboard views (security_invoker), so the querying role needs it
 grant execute on function effective_rd(double precision, timestamptz) to anon, authenticated;
+grant execute on function leaderboard_rd_cutoff() to anon, authenticated;
 -- Daily leaderboards and streaks are public (they work logged out)
 grant execute on function wca_ao5(int[]), daily_leaderboard(daily_kind, date, int),
   daily_streak(uuid, daily_kind) to anon, authenticated;

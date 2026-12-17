@@ -333,14 +333,28 @@ select (m.status = 'bye' and p.rating = :c_before and s.mode = 'solo') as ok
  where m.id = '66666666-6666-6666-6666-666666666666' and p.id = :C and s.match_id = m.id \gset
 \if :ok \echo PASS: finished unclaimed match is a bye, solve counted as solo \else \echo FAIL: normal bye \endif
 
--- ---- leaderboard uses effective (inactivity-grown) RD ----
+-- ---- leaderboard: rated players under leaderboard_rd_cutoff() ----
+-- Today the cutoff (351) lists everyone who has played ranked, provisional included.
+\set NR '''ab000000-0000-0000-0000-0000000000ab'''
+insert into auth.users (id, raw_user_meta_data) values (:NR, '{"username": "never_rated"}');
 update profiles set rd = 50, rating_updated_at = now() where id = :A;
 update profiles set rd = 50, rating_updated_at = now() - interval '200 days' where id = :B;
 set role anon;
 select (exists (select 1 from leaderboard_all_time where user_id = :A)
-        and not exists (select 1 from leaderboard_all_time where user_id = :B)) as ok \gset
-\if :ok \echo PASS: inactive player drops off leaderboard \else \echo FAIL: leaderboard RD \endif
+        and exists (select 1 from leaderboard_all_time where user_id = :B)
+        and not exists (select 1 from leaderboard_all_time where user_id = :NR)) as ok \gset
+\if :ok \echo PASS: leaderboard lists every rated player, not unrated accounts \else \echo FAIL: leaderboard everyone \endif
 reset role;
+delete from profiles where id = :NR;
+delete from auth.users where id = :NR;
+-- With the cutoff back at 110, an inactive player's grown RD drops them off.
+begin;
+create or replace function leaderboard_rd_cutoff() returns double precision language sql immutable as $$ select 110::double precision $$;
+set local role anon;
+select (exists (select 1 from leaderboard_all_time where user_id = :A)
+        and not exists (select 1 from leaderboard_all_time where user_id = :B)) as ok \gset
+rollback;
+\if :ok \echo PASS: cutoff 110: inactive player drops off leaderboard \else \echo FAIL: leaderboard RD \endif
 select (exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'rating_history')
         and not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime'
                         and tablename in ('matches', 'solves', 'room_rounds', 'scrambles'))) as ok \gset
@@ -449,19 +463,26 @@ reset role;
 \set K1 '''b1000000-0000-0000-0000-0000000000b1'''
 \set K2 '''b2000000-0000-0000-0000-0000000000b2'''
 \set K3 '''b3000000-0000-0000-0000-0000000000b3'''
+\set K4 '''b4000000-0000-0000-0000-0000000000b4'''
 reset role;
 insert into auth.users (id, raw_user_meta_data) values
-  (:K1, '{"username": "rank_top"}'), (:K2, '{"username": "rank_prov"}'), (:K3, '{"username": "rank_me"}');
+  (:K1, '{"username": "rank_top"}'), (:K2, '{"username": "rank_prov"}'), (:K3, '{"username": "rank_me"}'), (:K4, '{"username": "rank_new"}');
 update profiles set rating = 9001, rd = 50, rating_updated_at = now() where id = :K1;   -- established, above everyone
-update profiles set rating = 9002, rd = 350 where id = :K2;                             -- provisional: not counted
+update profiles set rating = 9002, rd = 350 where id = :K2;                             -- never rated: not counted
 update profiles set rating = 8999, rd = 50, rating_updated_at = now() where id = :K3;
+update profiles set rating = 9000, rd = 300, rating_updated_at = now() where id = :K4;  -- rated, provisional
 set role anon;
-select player_rank(:K1) = 1 and player_rank(:K3) = 2 and player_rank(:K2) = 1
+select player_rank(:K1) = 1 and player_rank(:K3) = 3 and player_rank(:K2) = 1
    and player_rank('00000000-0000-0000-0000-00000000dead') is null as ok \gset
 reset role;
-\if :ok \echo PASS: player_rank counts established players above (anon can call) \else \echo FAIL: player_rank \endif
-delete from profiles where id in (:K1, :K2, :K3);
-delete from auth.users where id in (:K1, :K2, :K3);
+\if :ok \echo PASS: player_rank counts listed players above (anon can call) \else \echo FAIL: player_rank \endif
+begin;
+create or replace function leaderboard_rd_cutoff() returns double precision language sql immutable as $$ select 110::double precision $$;
+select player_rank(:K3) = 2 as ok \gset
+rollback;
+\if :ok \echo PASS: cutoff 110: player_rank skips provisional players \else \echo FAIL: player_rank cutoff \endif
+delete from profiles where id in (:K1, :K2, :K3, :K4);
+delete from auth.users where id in (:K1, :K2, :K3, :K4);
 
 -- ---- account deletion ----
 \set X '''de000000-0000-0000-0000-0000000000de'''

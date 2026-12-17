@@ -75,8 +75,11 @@ then use A's new rating for B).
 
 - Rating as integer. Show `±RD` rounded on profile.
 - Rating change on result screen: `+14` / `−9`.
-- Provisional badge while `effective_rd` ≥ 110 (RD grown for inactivity);
-  leaderboards use the same test.
+- Provisional badge while `effective_rd` ≥ 110 (RD grown for inactivity).
+- Leaderboards (Rating, Weekly, `player_rank`) list rated players with
+  `effective_rd < leaderboard_rd_cutoff()`. It is **351 for now** (everyone
+  who has played ranked); set it back to 110 for established players only
+  with a migration that replaces just that function.
 
 ## Test vectors
 
