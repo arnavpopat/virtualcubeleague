@@ -4,11 +4,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PlayFriend } from "@/components/PlayFriend";
+import { PlayerLink } from "@/components/PlayerLink";
 import { RatingDelta } from "@/components/RatingDelta";
 import type { MatchRow } from "@/lib/ranked/data";
 import { enqueueRanked } from "@/lib/ranked/enqueue";
 import { useHydrated } from "@/lib/useHydrated";
-import { Crown } from "@/components/icons";
+import { ChevronRight, Crown } from "@/components/icons";
 import { btn } from "@/components/ui";
 import type { HistoryRow } from "@/lib/ratingHistory";
 import { RankCard, type RankStats } from "./RankCard";
@@ -105,16 +106,21 @@ export function RankedClient({ userId, stats, history, joinedAt, matches }: Prop
         ) : (
           <ul className="text-sm" data-testid="recent">
             {done.map((m) => (
-              <li key={m.id} className="grid grid-cols-[1fr_auto_auto] gap-4 border-b border-line py-2">
-                <Link className="link" href={`/ranked/m/${m.id}`}>
+              <li key={m.id} className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-4 border-b border-line py-2">
+                <span>
                   {m.status === "resolved"
-                    ? m.resolved_vs_ghost ? `vs ${m.ghost?.username ?? "a"}'s ghost` : `vs ${m.opponent?.username ?? "?"}`
-                    : m.status === "bye" ? "Bye (unclaimed)" : "Cancelled"}
-                </Link>
+                    ? m.resolved_vs_ghost
+                      ? <>vs <PlayerLink username={m.ghost?.profile}>{m.ghost?.username ?? "a player"}</PlayerLink>&apos;s ghost</>
+                      : <>vs <PlayerLink username={m.opponent?.username}>{m.opponent?.username ?? "?"}</PlayerLink></>
+                    : <span className="text-muted">{m.status === "bye" ? "Bye (unclaimed)" : "Cancelled"}</span>}
+                </span>
                 <span className="font-mono">
                   {m.status === "resolved" ? (m.outcome ?? (m.winner === null ? "draw" : m.winner === userId ? "win" : "loss")) : ""}
                 </span>
                 <span className="w-12 text-right">{m.delta && <RatingDelta before={m.delta.before} after={m.delta.after} />}</span>
+                <Link href={`/ranked/m/${m.id}`} className="inline-flex items-center text-muted hover:text-fg" aria-label="Match details" data-testid="recent-match">
+                  Details<ChevronRight size={14} />
+                </Link>
               </li>
             ))}
           </ul>

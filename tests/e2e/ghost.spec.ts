@@ -121,4 +121,7 @@ test("ghost match: instant unrated result and replay, then rated vs the ghost af
 
   await page.goto("/ranked");
   await expect(page.getByTestId("recent")).toContainText(/vs gh(gina|gabe)_\w+'s ghost/);
+  const recent = page.getByTestId("recent").locator("li").first();
+  await expect(recent.getByRole("link", { name: /^gh(gina|gabe)_\w+$/ })).toHaveAttribute("href", /^\/u\/gh(gina|gabe)_\w+$/);
+  await expect(recent.getByTestId("recent-match")).toHaveAttribute("href", `/ranked/m/${matchId}`);
 });
