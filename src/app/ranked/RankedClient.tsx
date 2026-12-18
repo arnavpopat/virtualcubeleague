@@ -118,8 +118,8 @@ export function RankedClient({ userId, stats, history, joinedAt, matches }: Prop
                   {m.status === "resolved" ? (m.outcome ?? (m.winner === null ? "draw" : m.winner === userId ? "win" : "loss")) : ""}
                 </span>
                 <span className="w-12 text-right">{m.delta && <RatingDelta before={m.delta.before} after={m.delta.after} />}</span>
-                <Link href={`/ranked/m/${m.id}`} className="inline-flex items-center text-muted hover:text-fg" aria-label="Match details" data-testid="recent-match">
-                  Details<ChevronRight size={14} />
+                <Link href={`/ranked/m/${m.id}`} className="inline-flex items-center text-muted hover:text-fg" data-testid="recent-match">
+                  {m.status === "resolved" ? "Watch replay" : "Details"}<ChevronRight size={14} />
                 </Link>
               </li>
             ))}
