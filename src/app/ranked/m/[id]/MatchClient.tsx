@@ -162,6 +162,17 @@ export function MatchClient({ myUsername, userId, match, mine, theirs, ghost }: 
   ], [mine, replayVs?.label, replayVs?.solve]);
   const context = `Ranked · ${opponentName ? `vs ${opponentName}` : match.status === "open" ? (ghostLabel ? `vs ${ghostLabel}` : "opponent not found yet") : ""}`;
   const outcome = match.outcome ?? (match.winner === null ? "draw" : match.winner === userId ? "win" : "loss");
+  // Finished, no ghost, nobody to compare with yet.
+  const waiting = open && finished && !(ghost && mine);
+  const waitingText = (
+    <>
+      {match.status === "open" ? "Waiting for an opponent to play this scramble." : `${opponentName ?? "Your opponent"} hasn't finished yet.`}
+      {" "}The result will show up here and on your Ranked page.
+    </>
+  );
+  const playAnotherButton = (
+    <button onClick={playAnother} className={btn("ranked", "md")} data-testid="play-another"><Crown size={16} />Play another</button>
+  );
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col items-center gap-6 px-4 py-6" data-testid="match" data-status={match.status}>
@@ -181,11 +192,19 @@ export function MatchClient({ myUsername, userId, match, mine, theirs, ghost }: 
                 Start reveals the scramble and begins 15s of inspection. If you leave or refresh after that, the solve counts as a DNF.
               </p>
             </>
-          ) : stage === "solving" && (
+          ) : stage === "solving" ? (
             <p className="text-sm text-muted" data-testid="phase" data-phase={phase}>
               {phase === "inspecting" && "Inspecting. The timer starts on your first turn."}
               {phase === "solving" && "Solving…"}
             </p>
+          ) : stage === "submitting" ? (
+            <p className="text-sm text-muted" data-testid="submitting">Submitting your solve…</p>
+          ) : waiting && (
+            // Right under the cube, so Play another is on screen without scrolling.
+            <div className="flex flex-col items-center gap-3" data-testid="waiting">
+              <p className="max-w-md text-sm text-muted">{waitingText}</p>
+              {playAnotherButton}
+            </div>
           )}
         >
           <SolveSurface ref={surface} settings={settings} onPhase={setPhase} onFinish={onFinish} />
@@ -194,7 +213,7 @@ export function MatchClient({ myUsername, userId, match, mine, theirs, ghost }: 
         <p className="text-sm text-muted" data-testid="match-context">{context}</p>
       )}
 
-      {stage === "submitting" && <p data-testid="submitting">Submitting your solve…</p>}
+      {stage === "submitting" && !showCube && <p data-testid="submitting">Submitting your solve…</p>}
 
       {abandoned && (
         <div className="flex flex-col items-center gap-3 text-center" data-testid="abandoned">
@@ -211,19 +230,16 @@ export function MatchClient({ myUsername, userId, match, mine, theirs, ghost }: 
       {open && finished && ghost && mine && (
         <>
           <GhostResult mine={mine} ghost={ghost} claimedBy={match.status === "both_claimed" ? (match.opponent?.username ?? "Someone") : null} />
+          {playAnotherButton}
           {replayScramble && <Replay scramble={replayScramble} players={replayPlayers} settings={settings} />}
-          <button onClick={playAnother} className={btn("ranked", "md")} data-testid="play-another"><Crown size={16} />Play another</button>
         </>
       )}
 
-      {open && finished && !(ghost && mine) && (
+      {waiting && !showCube && (
         <div className="flex flex-col items-center gap-3 text-center" data-testid="waiting">
-          {!showCube && <p className="font-mono text-4xl">{showTime(mine ?? submitted?.solve ?? null)}</p>}
-          <p className="text-muted">
-            {match.status === "open" ? "Waiting for an opponent to play this scramble." : `${opponentName ?? "Your opponent"} hasn't finished yet.`}
-            {" "}The result will show up here and on your Ranked page.
-          </p>
-          <button onClick={playAnother} className={btn("ranked", "md")} data-testid="play-another"><Crown size={16} />Play another</button>
+          <p className="font-mono text-4xl">{showTime(mine ?? submitted?.solve ?? null)}</p>
+          <p className="text-muted">{waitingText}</p>
+          {playAnotherButton}
         </div>
       )}
 
@@ -251,14 +267,8 @@ export function MatchClient({ myUsername, userId, match, mine, theirs, ghost }: 
               {Math.round(match.delta.before)} → {Math.round(match.delta.after)} (<RatingDelta before={match.delta.before} after={match.delta.after} />)
             </p>
           )}
-          {replayScramble && <Replay scramble={replayScramble} players={replayPlayers} settings={settings} />}
-          <p className="flex flex-wrap justify-center gap-x-5 gap-y-1 text-sm" data-testid="solve-links">
-            {mine?.id && !mine.dnf && <Link className="link" href={`/stats/solve/${mine.id}`}>Your splits &amp; move log</Link>}
-            {opponentSolve?.id && !opponentSolve.dnf && (
-              <Link className="link" href={`/stats/solve/${opponentSolve.id}`}>{opponentName ?? "Opponent"}&apos;s splits &amp; move log</Link>
-            )}
-          </p>
           <div className="flex flex-wrap items-center justify-center gap-3">
+            {playAnotherButton}
             {sharePath && match.delta && hydrated && (
               <span data-testid="share-result">
                 <ShareButton url={`${location.origin}${sharePath}`} imageUrl={`${sharePath}/opengraph-image`} title="My VirtualCubeLeague result" label="Share result" />
@@ -266,7 +276,13 @@ export function MatchClient({ myUsername, userId, match, mine, theirs, ghost }: 
             )}
             {mine?.id && !mine.dnf && <ChallengeButton solveId={mine.id} />}
           </div>
-          <button onClick={playAnother} className={btn("ranked", "md")} data-testid="play-another"><Crown size={16} />Play another</button>
+          {replayScramble && <Replay scramble={replayScramble} players={replayPlayers} settings={settings} />}
+          <p className="flex flex-wrap justify-center gap-x-5 gap-y-1 text-sm" data-testid="solve-links">
+            {mine?.id && !mine.dnf && <Link className="link" href={`/stats/solve/${mine.id}`}>Your splits &amp; move log</Link>}
+            {opponentSolve?.id && !opponentSolve.dnf && (
+              <Link className="link" href={`/stats/solve/${opponentSolve.id}`}>{opponentName ?? "Opponent"}&apos;s splits &amp; move log</Link>
+            )}
+          </p>
         </div>
       )}
 

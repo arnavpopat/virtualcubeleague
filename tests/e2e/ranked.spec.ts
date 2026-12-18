@@ -74,6 +74,7 @@ test("two players: same scramble, faster solve wins, ratings move by Glicko-2", 
   const { matchId, scramble } = await startMatch(a.page);
   await solve(a.page, scramble, 0);
   await expect(a.page.getByTestId("waiting")).toContainText("Waiting for an opponent");
+  await expect(a.page.getByTestId("play-another")).toBeInViewport({ ratio: 1 }); // no scrolling to reach it
   if (process.env.SHOT) {
     await a.page.setViewportSize({ width: 1200, height: 900 });
     await a.page.screenshot({ path: process.env.SHOT });
@@ -87,6 +88,7 @@ test("two players: same scramble, faster solve wins, ratings move by Glicko-2", 
 
   await expect(b.page.getByTestId("outcome")).toHaveText("You lost");
   await expect(b.page.getByTestId("rating-change")).toContainText(`${TEST_RATING} →`);
+  await expect(b.page.getByTestId("play-another")).toBeInViewport({ ratio: 1 });
   await expect(a.page.getByTestId("outcome")).toHaveText("You won", { timeout: 15_000 }); // A's page polls
   // Each side's opponent name links to their profile.
   await expect(b.page.getByTestId("opponent-link")).toHaveAttribute("href", /^\/u\/e2e\w+$/);

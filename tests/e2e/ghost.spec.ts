@@ -93,6 +93,7 @@ test("ghost match: instant unrated result and replay, then rated vs the ghost af
   const card = page.getByTestId("ghost-result");
   await expect(card).toBeVisible({ timeout: 15_000 });
   await expect(card).toHaveAttribute("data-result", "win");
+  await expect(page.getByTestId("play-another")).toBeInViewport({ ratio: 1 });
   await expect(card).toContainText(/Against gh(gina|gabe)_\w+'s ghost \(7000\): you won by/);
   await expect(page.getByTestId("ghost-note")).toContainText("No one has claimed your match yet");
   await expect(page.getByTestId("ghost-link")).toHaveAttribute("href", /^\/u\/gh(gina|gabe)_\w+$/);
