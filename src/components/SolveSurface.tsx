@@ -139,7 +139,7 @@ export function SolveSurface({ ref, settings, freePlay = false, onPhase, onFinis
           <button
             type="button" tabIndex={-1} onMouseDown={(e) => e.preventDefault()}
             onClick={() => sessionRef.current?.dnf()}
-            className="absolute left-full top-1/2 ml-4 -translate-y-1/2 whitespace-nowrap rounded-md border border-line-strong px-2.5 py-1 text-xs font-medium text-muted transition-colors hover:border-danger/50 hover:text-danger"
+            className="absolute left-full top-1/2 ml-5 -translate-y-1/2 whitespace-nowrap rounded-lg bg-danger px-4 py-2 text-sm font-semibold tracking-wide text-white shadow-[0_4px_14px_-6px_var(--danger)] transition-[filter,transform] duration-150 hover:brightness-110 active:scale-[0.96] dark:text-bg"
             title="Give up on this solve (counts as a DNF)" data-testid="give-up"
           >
             DNF
