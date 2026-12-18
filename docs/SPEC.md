@@ -121,8 +121,10 @@ online.
 - Room expires after 2h idle. Max 2 players at launch; data model allows more.
 
 ### 2.4 Daily Scramble and Daily Comp
-Everyone in the world gets the same scrambles each **UTC day** (00:00–24:00 UTC; the
-UI shows a countdown in local time). Both are **unrated**.
+Everyone in the world gets the same scrambles each **day, midnight to midnight
+California time** (`America/Los_Angeles`, so 08:00 UTC in winter and 07:00 UTC in
+summer; `daily_zone()` in the schema, `src/lib/daily/day.ts` in the app). The UI
+shows a countdown in local time. Both are **unrated**.
 - **Daily Scramble:** one scramble, one attempt, **no account needed** (a guest
   session is created when you press Start, not on page view). Guests appear on the
   leaderboard as "Guest" plus a stable 4-digit number, and keep their results if they
@@ -141,7 +143,7 @@ UI shows a countdown in local time). Both are **unrated**.
   percentile ("Top N%", rounded up so it never overclaims) and plain-text share text.
   Daily Comp share text marks each time 🟩 faster than your ao12 before today, 🟨 within
   10% of it, 🟧 slower, 🟥 DNF, ⬜ no ao12 yet.
-- **Streaks:** consecutive UTC days with a completed (not removed) event of each kind,
+- **Streaks:** consecutive Daily days with a completed (not removed) event of each kind,
   on profiles.
 - **Archive:** past days at `/daily/[kind]/[number]`, each player's attempts with replays.
 - **Anti-cheat:** same verification and inspection enforcement as ranked, plus a

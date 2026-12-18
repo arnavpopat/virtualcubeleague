@@ -1,5 +1,6 @@
 // /admin: today's Daily Comp top 20 with their flags, and results removed from it.
 // Reads with the service role (flags are hidden from users).
+import { dailyDay } from "@/lib/daily/day";
 import { FLAG_INFO } from "@/lib/flags";
 import { formatTime } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -7,7 +8,7 @@ import { RemovalButton } from "./RemovalButton";
 
 export async function DailyReview() {
   const admin = createAdminClient();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = dailyDay();
   const { data: e } = await admin.from("daily_events").select("id, number").eq("kind", "comp").eq("day", today).maybeSingle();
   if (!e) return null;
   const [{ data: board }, { data: solves }, { data: removed }] = await Promise.all([

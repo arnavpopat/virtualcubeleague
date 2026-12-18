@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { LogEntry } from "@/engine";
-import { DAILY_TITLE, eventByNumber, isDailyKind, leaderboard, utcToday } from "@/lib/daily/data";
+import { DAILY_TITLE, eventByNumber, isDailyKind, leaderboard, dailyToday } from "@/lib/daily/data";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { DailyReplays } from "./DailyReplays";
@@ -17,7 +17,7 @@ export default async function DailyPlayerPage({ params }: { params: Promise<{ ki
   if (!isDailyKind(kind) || !/^\d{1,6}$/.test(number) || !/^[0-9a-f-]{36}$/.test(who)) notFound();
   const supabase = await createClient();
   const event = await eventByNumber(supabase, kind, Number(number));
-  if (!event || event.day > utcToday()) notFound();
+  if (!event || event.day > dailyToday()) notFound();
   const over = new Date(event.ends_at).getTime() <= Date.now();
   const reader = over ? createAdminClient() : supabase;
   const [rows, { data: solves }] = await Promise.all([
@@ -28,7 +28,7 @@ export default async function DailyPlayerPage({ params }: { params: Promise<{ ki
   const row = rows.find((r) => r.user_id === who);
   const { data: { user } } = await supabase.auth.getUser();
   if (!row) notFound();
-  const back = event.day === utcToday() ? `/daily/${kind}` : `/daily/${kind}/${event.number}`;
+  const back = event.day === dailyToday() ? `/daily/${kind}` : `/daily/${kind}/${event.number}`;
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-10">
       <header className="flex flex-col gap-1">

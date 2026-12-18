@@ -1,8 +1,8 @@
 "use client";
 
-// Time until the next Daily (00:00 UTC), shown in the player's own time zone.
+// Time until the next Daily (00:00 California time), shown in the player's own time zone.
 import { useEffect, useState } from "react";
-import { nextDailyAt } from "@/lib/daily/results";
+import { nextDailyAt } from "@/lib/daily/day";
 import { useHydrated } from "@/lib/useHydrated";
 
 export function Countdown() {

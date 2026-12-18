@@ -69,9 +69,3 @@ export function compShareText(r: { number: number; times: readonly Attempt[]; ao
 export function isOutlier(ao5: number | "DNF" | null, previousBest: number | null): boolean {
   return typeof ao5 === "number" && previousBest !== null && ao5 < previousBest * 0.85;
 }
-
-/** UTC day start of the next Daily, from a time in ms. */
-export function nextDailyAt(now: number): number {
-  const d = new Date(now);
-  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1);
-}

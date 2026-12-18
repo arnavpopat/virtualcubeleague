@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  compShareText, isOutlier, nextDailyAt, ordinal, scrambleShareText, square, topPercent, wcaAo5, wcaList,
+  compShareText, isOutlier, ordinal, scrambleShareText, square, topPercent, wcaAo5, wcaList,
 } from "@/lib/daily/results";
 
 describe("wcaAo5", () => {
@@ -66,9 +66,4 @@ describe("isOutlier", () => {
   });
 });
 
-describe("nextDailyAt", () => {
-  it("is the next 00:00 UTC", () => {
-    expect(new Date(nextDailyAt(Date.parse("2026-10-22T23:59:00Z"))).toISOString()).toBe("2026-10-23T00:00:00.000Z");
-    expect(new Date(nextDailyAt(Date.parse("2026-10-22T00:00:00Z"))).toISOString()).toBe("2026-10-23T00:00:00.000Z");
-  });
-});
+

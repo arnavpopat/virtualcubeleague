@@ -3,6 +3,7 @@
 // players would show on the real daily leaderboard until cleanup.
 import { type Page, expect, test } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
+import { dailyDay } from "../../src/lib/daily/day";
 import { inverseOf, keysFor } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
@@ -75,7 +76,7 @@ test("guest plays the Daily Scramble: no account, result, share text, leaderboar
 
   // A guest's share link uses their id; the page names them only as Guest NNNN.
   const { data: ev } = await admin.from("daily_events").select("number").eq("kind", "scramble")
-    .eq("day", new Date().toISOString().slice(0, 10)).single();
+    .eq("day", dailyDay()).single();
   await expect(page.getByTestId("share-image")).toHaveAttribute("href", `/share/daily/scramble/${ev!.number}/${guestId}/opengraph-image`);
   const shared = await (await browser.newContext()).newPage();
   await shared.goto(`/share/daily/scramble/${ev!.number}/${guestId}`);
@@ -118,7 +119,7 @@ test("account plays the Daily Comp: a refresh mid-attempt is a DNF, then WCA Ao5
 
   // The share page names only dana; the preview image renders.
   const { data: ev } = await admin.from("daily_events").select("number").eq("kind", "comp")
-    .eq("day", new Date().toISOString().slice(0, 10)).single();
+    .eq("day", dailyDay()).single();
   const shared = await (await browser.newContext()).newPage();
   await shared.goto(`/share/daily/comp/${ev!.number}/${dana.username}`);
   await expect(shared.getByTestId("share-daily")).toContainText(`${dana.username} placed`);

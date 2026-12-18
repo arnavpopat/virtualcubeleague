@@ -1,6 +1,7 @@
 // Server-side reads for the Daily pages, as the signed-in user (RLS applies: other players'
 // times and solves only once you've finished, or once the day is over).
 import "server-only";
+import { dailyDay } from "@/lib/daily/day";
 import type { DailyKind } from "@/lib/daily/results";
 import type { createClient } from "@/lib/supabase/server";
 
@@ -42,9 +43,10 @@ export interface MyAttempt {
 }
 
 const EVENT_COLUMNS = "id, day, kind, number, starts_at, ends_at";
-export const utcToday = () => new Date().toISOString().slice(0, 10);
+/** Today's Daily day (California time), YYYY-MM-DD. */
+export const dailyToday = () => dailyDay();
 
-export async function eventForDay(supabase: Server, kind: DailyKind, day = utcToday()): Promise<DailyEvent | null> {
+export async function eventForDay(supabase: Server, kind: DailyKind, day = dailyToday()): Promise<DailyEvent | null> {
   const { data } = await supabase.from("daily_events").select(EVENT_COLUMNS).eq("kind", kind).eq("day", day).maybeSingle();
   return data as DailyEvent | null;
 }

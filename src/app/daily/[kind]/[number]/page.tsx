@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { DAILY_TITLE, eventByNumber, isDailyKind, leaderboard, utcToday } from "@/lib/daily/data";
+import { DAILY_TITLE, eventByNumber, isDailyKind, leaderboard, dailyToday } from "@/lib/daily/data";
 import { createClient } from "@/lib/supabase/server";
 import { DailyBoard } from "../../DailyBoard";
 
@@ -14,8 +14,8 @@ export default async function DailyArchivePage({ params }: { params: Promise<{ k
   if (!isDailyKind(kind) || !/^\d{1,6}$/.test(number)) notFound();
   const supabase = await createClient();
   const event = await eventByNumber(supabase, kind, Number(number));
-  if (!event || event.day > utcToday()) notFound();
-  if (event.day === utcToday()) redirect(`/daily/${kind}`);
+  if (!event || event.day > dailyToday()) notFound();
+  if (event.day === dailyToday()) redirect(`/daily/${kind}`);
   const { data: { user } } = await supabase.auth.getUser();
   const rows = await leaderboard(supabase, kind, event.day, 1000);
   const n = event.number;
@@ -25,7 +25,7 @@ export default async function DailyArchivePage({ params }: { params: Promise<{ k
         <p className="text-sm text-muted"><Link className="hover:underline" href="/daily">Daily</Link></p>
         <h1 className="text-3xl font-semibold">{DAILY_TITLE[kind]} #{n}</h1>
         <p className="text-sm text-muted">
-          {new Date(`${event.day}T00:00:00Z`).toLocaleDateString(undefined, { dateStyle: "long", timeZone: "UTC" })} (UTC) · {rows.length} played
+          {new Date(`${event.day}T12:00:00Z`).toLocaleDateString(undefined, { dateStyle: "long", timeZone: "UTC" })} · {rows.length} played
         </p>
       </header>
       <DailyBoard kind={kind} number={n} rows={rows} me={user?.id} />

@@ -31,7 +31,7 @@ export default async function DailyPage() {
     <div className="mx-auto flex max-w-5xl flex-col gap-8 px-4 py-10">
       <header className="flex flex-col gap-1">
         <h1 className="text-3xl font-semibold">Daily</h1>
-        <p className="text-muted">Everyone in the world gets the same scrambles each UTC day.</p>
+        <p className="text-muted">Everyone in the world gets the same scrambles each day. A new Daily starts at midnight California time.</p>
         <Countdown />
         <p className="text-sm text-muted">
           Coming soon: the <Link className="link" href="/weekly">Weekly Comp and Live Final</Link>.

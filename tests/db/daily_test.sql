@@ -25,6 +25,13 @@ select (select cardinality(scrambles) from daily_events where kind = 'comp' limi
    and (select cardinality(scrambles) from daily_events where kind = 'scramble' limit 1) = 1
    and (select array_agg(number order by day) from daily_events where kind = 'comp') = '{1,2}' as ok \gset
 \if :ok \echo PASS: daily: 5 comp scrambles, 1 daily scramble, numbered per kind \else \echo FAIL: daily: event shape \endif
+-- The day runs midnight to midnight California time (daily_zone()), not UTC.
+select bool_and(day = daily_today() + (number - 1)
+                and starts_at = day::timestamp at time zone 'America/Los_Angeles'
+                and ends_at = (day + 1)::timestamp at time zone 'America/Los_Angeles'
+                and ends_at - starts_at between interval '23 hours' and interval '25 hours') as ok
+  from daily_events \gset
+\if :ok \echo PASS: daily: events run midnight to midnight California time \else \echo FAIL: daily: Pacific day \endif
 set role service_role; select housekeeping(); reset role;
 select count(*) = 4 as ok from daily_events \gset
 \if :ok \echo PASS: daily: housekeeping keeps them (no duplicates) \else \echo FAIL: daily: housekeeping \endif
@@ -126,7 +133,7 @@ select (dnf and 'TIMEOUT' = any(flags)) as ok from solves where participant_id =
 \if :ok \echo PASS: daily: an attempt past its deadline is DNF \else \echo FAIL: daily: deadline \endif
 
 -- ---- admin removal hides a result from the leaderboard and the streak ----
-select id as comp_today from daily_events where kind = 'comp' and day = (now() at time zone 'utc')::date \gset
+select id as comp_today from daily_events where kind = 'comp' and day = daily_today() \gset
 select (daily_streak(:DA, 'comp') = 1 and daily_streak(:DB, 'comp') = 0) as ok \gset
 \if :ok \echo PASS: daily: streak counts completed days \else \echo FAIL: daily: streak \endif
 insert into daily_removals (event_id, user_id, reason) values (:'comp_today', :DA, 'test');
@@ -142,11 +149,11 @@ delete from daily_removals where event_id = :'comp_today' and user_id = :DA;
 
 -- ---- streak over several days (yesterday + the day before count until today is done) ----
 insert into daily_events (day, kind, number, scrambles, starts_at, ends_at)
-select d, 'comp', 100 + i, '{a,b,c,d,e}', d::timestamp at time zone 'utc', (d + 1)::timestamp at time zone 'utc'
-  from (select (now() at time zone 'utc')::date - i as d, i from generate_series(1, 2) i) x;
+select d, 'comp', 100 + i, '{a,b,c,d,e}', d::timestamp at time zone daily_zone(), (d + 1)::timestamp at time zone daily_zone()
+  from (select daily_today() - i as d, i from generate_series(1, 2) i) x;
 insert into solves (user_id, scramble, time_ms, mode, daily_event_id, attempt_idx)
 select :DB, 'x', 9000, 'daily', e.id, a from daily_events e, generate_series(0, 4) a
- where e.kind = 'comp' and e.day < (now() at time zone 'utc')::date;
+ where e.kind = 'comp' and e.day < daily_today();
 select (daily_streak(:DB, 'comp') = 2) as ok \gset
 \if :ok \echo PASS: daily: streak continues from yesterday while today is unfinished \else \echo FAIL: daily: multi-day streak \endif
 select (daily_streak(:DA, 'comp') = 1) as ok \gset
