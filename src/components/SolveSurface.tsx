@@ -17,6 +17,8 @@ export interface SolveSurfaceHandle {
   /** Trainer: show a state and time until `done`; no inspection countdown unless `inspect`. */
   startFrom(state: CubeState, done: (s: CubeState) => boolean, inspect?: boolean): void;
   reset(): void;
+  /** Give up the current inspection or solve: it ends as a DNF through onFinish. */
+  dnf(): void;
   /** Open the key cheat sheet (what ? does); not mid-solve. */
   showKeys(): void;
 }
@@ -38,6 +40,7 @@ interface Props {
 export function SolveSurface({ ref, settings, freePlay = false, onPhase, onFinish, timer = "below", requireKeyboard = true, children }: Props) {
   const blocked = useKeyboardBlocked();
   const [help, setHelp] = useState(false);
+  const [phase, setPhase] = useState<SolvePhase>("idle");
   const phaseRef = useRef<SolvePhase>("idle");
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const timerRef = useRef<HTMLDivElement>(null);
@@ -61,6 +64,7 @@ export function SolveSurface({ ref, settings, freePlay = false, onPhase, onFinis
       freePlay,
       onPhase: (p) => {
         phaseRef.current = p;
+        setPhase(p);
         lockScroll(canvasRef.current, p === "solving" || (p === "inspecting" && countdownRef.current));
         callbacks.current.onPhase?.(p);
       },
@@ -108,6 +112,7 @@ export function SolveSurface({ ref, settings, freePlay = false, onPhase, onFinis
       sessionRef.current?.startFrom(state, done, inspect);
     },
     reset: () => sessionRef.current?.reset(),
+    dnf: () => sessionRef.current?.dnf(),
     showKeys: () => {
       if (phaseRef.current !== "inspecting" && phaseRef.current !== "solving") setHelp(true);
     },
@@ -123,10 +128,24 @@ export function SolveSurface({ ref, settings, freePlay = false, onPhase, onFinis
           {requireKeyboard && blocked && <KeyboardRequired />}
         </div>
       </div>
-      <div
-        ref={timerRef} aria-live="off" data-testid="timer"
-        className={`font-mono text-6xl tabular-nums ${timer === "none" ? "hidden" : ""}`}
-      />
+      <div className="relative">
+        <div
+          ref={timerRef} aria-live="off" data-testid="timer"
+          className={`font-mono text-6xl tabular-nums ${timer === "none" ? "hidden" : ""}`}
+        />
+        {(phase === "inspecting" || phase === "solving") && (
+          // Give up on this solve. Beside the timer, so the cube keeps its size; never takes
+          // focus (Space or Enter afterwards must not press it again).
+          <button
+            type="button" tabIndex={-1} onMouseDown={(e) => e.preventDefault()}
+            onClick={() => sessionRef.current?.dnf()}
+            className="absolute left-full top-1/2 ml-4 -translate-y-1/2 whitespace-nowrap rounded-md border border-line-strong px-2.5 py-1 text-xs font-medium text-muted transition-colors hover:border-danger/50 hover:text-danger"
+            title="Give up on this solve (counts as a DNF)" data-testid="give-up"
+          >
+            DNF
+          </button>
+        )}
+      </div>
       <DevOverlay sessionRef={sessionRef} />
       {children}
       {help && <KeyHelp keymap={keymapOf(settings)} onClose={() => setHelp(false)} />}

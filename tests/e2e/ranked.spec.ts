@@ -151,6 +151,27 @@ test("abandoning after Start is a DNF at the deadline, and the solver wins", asy
   expect(dnf).toMatchObject({ dnf: true, flags: ["TIMEOUT"] });
 });
 
+test("giving up with the DNF button submits a DNF, and the opponent wins", async ({ browser }) => {
+  test.setTimeout(90_000);
+  const e = await player(browser, "e");
+  const f = await player(browser, "f");
+
+  const { matchId, scramble } = await startMatch(e.page);
+  await e.page.keyboard.press("KeyJ"); // starts the clock
+  await expect(e.page.getByTestId("phase")).toHaveAttribute("data-phase", "solving");
+  await e.page.getByTestId("give-up").click();
+  await expect(e.page.getByTestId("waiting")).toBeVisible();
+  const { data: given } = await admin.from("solves").select("dnf, time_ms").eq("match_id", matchId).eq("user_id", e.id).single();
+  expect(given).toMatchObject({ dnf: true, time_ms: null });
+
+  const fm = await startMatch(f.page);
+  expect(fm.matchId).toBe(matchId);
+  await solve(f.page, scramble, 0);
+  await expect(f.page.getByTestId("outcome")).toHaveText("You won");
+  await expect(e.page.getByTestId("outcome")).toHaveText("You lost", { timeout: 15_000 });
+  await expect(e.page.getByTestId("my-time")).toHaveText("DNF");
+});
+
 test("'Continue your match' only once Start was pressed; Find match alone holds the same match", async ({ browser }) => {
   const a = await player(browser, "hold");
   await a.page.getByTestId("play-ranked").click();

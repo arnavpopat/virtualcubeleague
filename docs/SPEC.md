@@ -39,6 +39,9 @@ later (`puzzle` column everywhere a scramble appears).
   navigate away, refresh, or never submit, the server marks it **DNF** at
   `started_at + 10 min`. Start works once per player per match; a refresh or
   second tab can't reveal the scramble again.
+- **Giving up:** in every mode, a **DNF** button beside the timer (during
+  inspection and the solve) ends the attempt as a DNF straight away, submitted
+  like any other result.
 - A finished solve is kept in `localStorage` until the server acknowledges
   it, and the client retries the submit, so a network blip after solving
   doesn't lose the solve. (Only blips of a few seconds: a late submit

@@ -51,3 +51,25 @@ test("solo: the cube can be turned freely while idle, Esc resets", async ({ page
   await page.keyboard.press("Escape");
   expect(await page.evaluate(() => window.__vcl?.facelets())).toMatch(/^U{9}R{9}F{9}D{9}L{9}B{9}$/);
 });
+
+test("solo: the DNF button gives up mid-solve, and Space starts the next one", async ({ page }) => {
+  await page.goto("/solo");
+  await page.waitForFunction(() => window.__vcl !== undefined);
+  const phase = page.getByTestId("phase");
+  await expect(page.getByTestId("give-up")).toHaveCount(0); // only during a solve
+
+  await page.keyboard.press("Space");
+  await expect(phase).toHaveAttribute("data-phase", "inspecting");
+  await expect(page.getByTestId("give-up")).toBeVisible();
+  await page.keyboard.press("KeyJ"); // a turn starts the clock
+  await expect(phase).toHaveAttribute("data-phase", "solving");
+
+  await page.getByTestId("give-up").click();
+  await expect(phase).toHaveAttribute("data-phase", "done");
+  await expect(page.getByTestId("timer")).toHaveText("DNF");
+  await expect(page.getByTestId("give-up")).toHaveCount(0);
+  await expect(page.getByTestId("stats")).toContainText("solves1");
+
+  await page.keyboard.press("Space"); // the button never took focus, so Space is a new scramble
+  await expect(phase).toHaveAttribute("data-phase", "inspecting");
+});

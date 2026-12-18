@@ -107,6 +107,11 @@ export class SolveSession {
     this.renderer.setContinuous(true);
   }
 
+  /** Give up: end the current inspection or solve as a DNF (no-op otherwise). */
+  dnf(): void {
+    if (this.phase === "inspecting" || this.phase === "solving") this.finish(true, performance.now());
+  }
+
   /** Back to a solved, idle cube. */
   reset(): void {
     this.state.set(solved());
