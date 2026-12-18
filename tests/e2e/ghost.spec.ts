@@ -97,6 +97,14 @@ test("ghost match: instant unrated result and replay, then rated vs the ghost af
   await expect(page.getByTestId("ghost-note")).toContainText("No one has claimed your match yet");
   await expect(page.getByTestId("ghost-link")).toHaveAttribute("href", /^\/u\/gh(gina|gabe)_\w+$/);
   await expect(page.getByTestId("replay")).toBeVisible();
+  // The page polls (router.refresh every 5s) while the match is open. A refresh mid-replay
+  // must not reset the replay: it plays through to the end at real speed.
+  await page.getByTestId("replay-play").click();
+  await expect(page.getByTestId("replay")).toHaveAttribute("data-state", "playing");
+  await page.waitForTimeout(6_000); // past one refresh, before the 9s ghost solve ends
+  await expect(page.getByTestId("replay")).toHaveAttribute("data-state", "playing");
+  await expect(page.getByTestId("replay")).toHaveAttribute("data-state", "ended", { timeout: 8_000 });
+  await expect(page.getByTestId("replay-time-1")).toHaveText(/^9\.(00|50)$/);
   const { data: open } = await admin.from("matches").select("status").eq("id", matchId).single();
   expect(open!.status).toBe("open");
 

@@ -3,7 +3,7 @@
 // Side-by-side replay of move logs on the same scramble (docs/ARCHITECTURE.md § 7):
 // two CubeRenderers driven by one clock, with play/pause, 0.5x/1x/2x and a scrubber.
 // Opens on the final position; Play from the end restarts from the scramble.
-import { type Ref, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { type Ref, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { type CubeState, type LogEntry, applyScramble } from "@/engine";
 import { formatTime } from "@/lib/format";
 import { countAt, duration, stateAfter } from "@/lib/replay/timeline";
@@ -26,7 +26,18 @@ export interface ReplayHandle {
 const LEAD_IN_MS = 400; // show the scrambled cube briefly before the first turn
 const RATES = [0.5, 1, 2] as const;
 
-export function Replay({ scramble, players, settings, ref }: { scramble: string; players: ReplayPlayer[]; settings: Settings; ref?: Ref<ReplayHandle> }) {
+/** Identifies the solves themselves, so new objects for the same solves don't rebuild the replay. */
+function signature(scramble: string, players: ReplayPlayer[]): string {
+  return [scramble, ...players.map((p) => `${p.dnf ? 1 : 0}:${p.moves.length}:${p.moves.at(-1)?.t ?? 0}:${p.moves.at(-1)?.m ?? ""}`)].join("|");
+}
+
+export function Replay({ scramble, players: given, settings, ref }: { scramble: string; players: ReplayPlayer[]; settings: Settings; ref?: Ref<ReplayHandle> }) {
+  // Parents re-render with fresh objects for the same solves (a match page polls with
+  // router.refresh while it waits). Keep the first ones until the solves really change, or
+  // the renderers are rebuilt mid-playback and both cubes jump to the end.
+  const sig = signature(scramble, given);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const players = useMemo(() => given, [sig]);
   const section = useRef<HTMLElement>(null);
   const canvases = useRef<(HTMLCanvasElement | null)[]>([]);
   const renderers = useRef<CubeRenderer[]>([]);
@@ -59,9 +70,13 @@ export function Replay({ scramble, players, settings, ref }: { scramble: string;
         colors: settings.colors,
       });
     });
-    clock.current.t = end;
     const c = clock.current;
+    c.t = end;
+    // New solves: start over on their final position, stopped.
+    setPlaying(false);
+    setT(end);
     return () => {
+      c.playing = false;
       cancelAnimationFrame(c.raf);
       renderers.current.forEach((r) => r.dispose());
       renderers.current = [];
@@ -133,7 +148,7 @@ export function Replay({ scramble, players, settings, ref }: { scramble: string;
           const last = p.moves.length ? Math.round(p.moves[p.moves.length - 1].t) : 0;
           return (
             <div key={i} className="flex flex-col items-center gap-2">
-              <span className="text-sm text-muted">{p.label}</span>
+              <span className="text-sm text-muted">{given[i]?.label ?? p.label}</span>
               <canvas ref={(el) => { canvases.current[i] = el; }} className="aspect-square w-full max-w-[320px]" aria-label={`${p.label}'s cube`} />
               <span className="font-mono text-2xl tabular-nums" data-testid={`replay-time-${i}`}>
                 {p.dnf ? "DNF" : formatTime(Math.max(0, Math.min(Math.round(t), last)))}
